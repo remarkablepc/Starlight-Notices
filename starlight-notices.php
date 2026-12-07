@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Starlight Notices
- * Description: Lightweight multi-zone urgent notices & announcement bars (Top Bar, Below Header, Bottom Bar, Corner Slide-Ins, and [starlight_notice] shortcode) with Divi header auto-offset, live countdown timer, CTA button styles, Theme Presets, Custom CSS, ON/OFF toggle, and 1-click ★ persistent star.
- * Version: 2.7.0
+ * Description: Lightweight multi-zone announcement & urgent notice bar plugin (Top Bar with Divi header auto-offset, Below Header, Bottom Bar, Slide-Ins, and [starlight_notice] shortcode) with live countdown, smart banner/button links, Device Visibility, Style presets, inline list editing, and ★ persistent notices.
+ * Version: 2.8.0
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -17,18 +17,41 @@ define('SLN_SETTINGS_KEY', 'starlight_notices_settings');
 function sln_get_settings() {
     $s = get_option(SLN_SETTINGS_KEY, array());
     if (!is_array($s)) $s = array();
-    if (!isset($s['theme']))         $s['theme'] = 'match';
-    if (!isset($s['accent_color']))  $s['accent_color'] = '';
-    if (!isset($s['text_color']))    $s['text_color'] = '';
-    if (!isset($s['border_radius'])) $s['border_radius'] = '8px';
-    if (!isset($s['custom_css']))    $s['custom_css'] = '';
+    if (!isset($s['theme']))          $s['theme'] = 'urgent';
+    if (!isset($s['default_device'])) $s['default_device'] = 'all';
+    if (!isset($s['border_radius']))  $s['border_radius'] = '8px';
+    if (!isset($s['custom_css']))     $s['custom_css'] = '';
     return $s;
+}
+
+function sln_style_options() {
+    return array(
+        'global'        => 'Global Theme (Default)',
+        'urgent'        => 'Urgent Red',
+        'info'          => 'Success Green',
+        'warning'       => 'Warning Amber',
+        'ocean'         => 'Ocean Blue',
+        'slate'         => 'Slate Dark',
+        'light'         => 'Clean Light',
+        'high_contrast' => 'High Contrast',
+    );
+}
+
+function sln_location_options() {
+    return array(
+        'topbar'        => 'Top Bar',
+        'below_header'  => 'Below Header',
+        'bottombar'     => 'Bottom Bar',
+        'slidein_right' => 'Slide-In Right',
+        'slidein_left'  => 'Slide-In Left',
+        'shortcode'     => 'Shortcode',
+    );
 }
 
 register_activation_hook(__FILE__, function () {
     $items = get_option(SLN_OPTION_KEY, null);
     if ($items === null) {
-        $default = array(
+        update_option(SLN_OPTION_KEY, array(
             array(
                 'id'               => 'urgent-meetings',
                 'title'            => 'Public Hearings & Meetings Alert',
@@ -39,17 +62,15 @@ register_activation_hook(__FILE__, function () {
                 'cta_new_tab'      => 0,
                 'placement'        => 'topbar',
                 'severity'         => 'urgent',
-                'targets'          => '',
+                'device'           => 'global',
                 'start_date'       => '',
                 'end_date'         => '',
                 'countdown_label'  => '',
                 'countdown_target' => '',
-                'dismissible'      => 1,
                 'active'           => 1,
                 'featured'         => 1,
             ),
-        );
-        update_option(SLN_OPTION_KEY, $default);
+        ));
     }
 });
 
@@ -63,41 +84,29 @@ function sln_is_notice_visible($notice) {
     $now = current_time('Y-m-d');
     if (!empty($notice['start_date']) && $now < $notice['start_date']) return false;
     if (!empty($notice['end_date']) && $now > $notice['end_date']) return false;
-    if (!empty($notice['targets'])) {
-        $targets = array_filter(array_map('trim', explode(',', strtolower($notice['targets']))));
-        if (!empty($targets)) {
-            $matched = false;
-            if (is_front_page() && in_array('home', $targets, true)) $matched = true;
-            if (is_singular()) {
-                global $post;
-                if ($post && (in_array(strtolower($post->post_name), $targets, true) || in_array((string) $post->ID, $targets, true))) {
-                    $matched = true;
-                }
-            }
-            if (!$matched) return false;
-        }
-    }
     return true;
 }
 
-function sln_severity_colors($severity) {
+function sln_severity_colors($style) {
     $s = sln_get_settings();
-    if (($s['theme'] ?? 'match') === 'dark') {
-        return array('bg' => '#0f172a', 'text' => '#f8fafc', 'accent' => '#38bdf8', 'btn_bg' => '#38bdf8', 'btn_text' => '#0f172a');
+    if ($style === 'global' || $style === '' || $style === 'match') {
+        $style = $s['theme'] ?? 'urgent';
+        if ($style === 'match') $style = 'urgent';
     }
-    if (($s['theme'] ?? 'match') === 'light') {
-        return array('bg' => '#f8fafc', 'text' => '#0f3d2e', 'accent' => '#15803d', 'btn_bg' => '#15803d', 'btn_text' => '#ffffff');
-    }
-    if (($s['theme'] ?? 'match') === 'high_contrast') {
-        return array('bg' => '#000000', 'text' => '#ffffff', 'accent' => '#facc15', 'btn_bg' => '#facc15', 'btn_text' => '#000000');
-    }
-    switch ($severity) {
+    switch ($style) {
         case 'info':
             return array('bg' => '#15803d', 'text' => '#ffffff', 'accent' => '#bbf7d0', 'btn_bg' => '#ffffff', 'btn_text' => '#0f3d2e');
         case 'warning':
             return array('bg' => '#b45309', 'text' => '#ffffff', 'accent' => '#fef08a', 'btn_bg' => '#ffffff', 'btn_text' => '#78350f');
+        case 'ocean':
+            return array('bg' => '#0369a1', 'text' => '#ffffff', 'accent' => '#bae6fd', 'btn_bg' => '#ffffff', 'btn_text' => '#0c4a6e');
         case 'slate':
-            return array('bg' => '#1e293b', 'text' => '#ffffff', 'accent' => '#93c5fd', 'btn_bg' => '#ffffff', 'btn_text' => '#0f172a');
+        case 'dark':
+            return array('bg' => '#0f172a', 'text' => '#f8fafc', 'accent' => '#38bdf8', 'btn_bg' => '#38bdf8', 'btn_text' => '#0f172a');
+        case 'light':
+            return array('bg' => '#f8fafc', 'text' => '#0f3d2e', 'accent' => '#15803d', 'btn_bg' => '#15803d', 'btn_text' => '#ffffff');
+        case 'high_contrast':
+            return array('bg' => '#000000', 'text' => '#ffffff', 'accent' => '#facc15', 'btn_bg' => '#facc15', 'btn_text' => '#000000');
         case 'urgent':
         default:
             return array('bg' => '#991b1b', 'text' => '#ffffff', 'accent' => '#fde047', 'btn_bg' => '#fde047', 'btn_text' => '#7f1d1d');
@@ -124,6 +133,8 @@ function sln_output_css() {
       .sln-cta-link { text-decoration: underline !important; }
       .sln-cta-solid { padding: 5px 14px; border-radius: 999px; font-size: 0.88rem; }
       .sln-cta-outline { padding: 4px 13px; border-radius: 999px; font-size: 0.88rem; border: 2px solid currentColor; background: transparent !important; }
+      @media (max-width: 767px) { .sln-dev-desktop { display: none !important; } }
+      @media (min-width: 768px) { .sln-dev-mobile  { display: none !important; } }
       <?php if (!empty($s['custom_css'])) echo wp_strip_all_tags($s['custom_css']); ?>
     </style>
     <?php
@@ -141,7 +152,9 @@ add_action('wp_head', function () {
       function slnSyncHeaderOffset() {
         var adminBar = document.getElementById('wpadminbar');
         var adminH = adminBar ? adminBar.offsetHeight : 0;
-        var topBars = Array.prototype.slice.call(document.querySelectorAll('.sln-topbar')).filter(function (el) { return el.style.display !== 'none'; });
+        var topBars = Array.prototype.slice.call(document.querySelectorAll('.sln-topbar')).filter(function (el) {
+          return el.style.display !== 'none' && window.getComputedStyle(el).display !== 'none';
+        });
         var totalH = 0;
         topBars.forEach(function (bar) { bar.style.top = (adminH + totalH) + 'px'; totalH += bar.offsetHeight; });
         var root = document.documentElement;
@@ -197,7 +210,12 @@ add_action('wp_head', function () {
 });
 
 function sln_render_notice_box($notice, $class) {
-    $c = sln_severity_colors($notice['severity'] ?? 'urgent');
+    $c = sln_severity_colors($notice['severity'] ?? 'global');
+    $s = sln_get_settings();
+    $dev = $notice['device'] ?? 'global';
+    if ($dev === 'global' || $dev === '') $dev = $s['default_device'] ?? 'all';
+    $dev_class = ($dev === 'desktop') ? ' sln-dev-desktop' : (($dev === 'mobile') ? ' sln-dev-mobile' : '');
+
     $id = esc_attr($notice['id']);
     $is_persistent = !empty($notice['featured']);
     $dismiss = !$is_persistent
@@ -226,7 +244,7 @@ function sln_render_notice_box($notice, $class) {
         $body_html = '<a href="' . esc_url($notice['cta_url']) . '"' . $target_attr . ' style="color:inherit;text-decoration:none;display:block;">' . $body_html . '</a>';
     }
 
-    return '<div class="' . esc_attr($class) . '" data-sln-id="' . $id . '" data-sln-persistent="' . ($is_persistent ? '1' : '0') . '" style="background:' . esc_attr($c['bg']) . ';color:' . esc_attr($c['text']) . ';">'
+    return '<div class="' . esc_attr($class . $dev_class) . '" data-sln-id="' . $id . '" data-sln-persistent="' . ($is_persistent ? '1' : '0') . '" style="background:' . esc_attr($c['bg']) . ';color:' . esc_attr($c['text']) . ';">'
         . $body_html . $cta . $dismiss
         . '</div>';
 }
@@ -277,14 +295,15 @@ function sln_render_settings_page() {
     if (!current_user_can('manage_options')) return;
     $s = sln_get_settings();
     if (isset($_POST['sln_save_settings']) && check_admin_referer('sln_settings_form')) {
-        $s['theme']         = sanitize_key($_POST['theme'] ?? 'match');
-        $s['accent_color']  = sanitize_hex_color($_POST['accent_color'] ?? '') ?: '';
-        $s['text_color']    = sanitize_hex_color($_POST['text_color'] ?? '') ?: '';
-        $s['border_radius'] = sanitize_text_field($_POST['border_radius'] ?? '8px');
-        $s['custom_css']    = wp_strip_all_tags(wp_unslash($_POST['custom_css'] ?? ''));
+        $s['theme']          = sanitize_key($_POST['theme'] ?? 'urgent');
+        $s['default_device'] = sanitize_key($_POST['default_device'] ?? 'all');
+        $s['border_radius']  = sanitize_text_field($_POST['border_radius'] ?? '8px');
+        $s['custom_css']     = wp_strip_all_tags(wp_unslash($_POST['custom_css'] ?? ''));
         update_option(SLN_SETTINGS_KEY, $s);
         echo '<div class="notice notice-success is-dismissible"><p>Settings saved.</p></div>';
     }
+    $styles = sln_style_options();
+    unset($styles['global']);
     ?>
     <div class="wrap">
       <h1 class="wp-heading-inline">&#9733; Starlight &mdash; Notices Settings &amp; Live Preview</h1>
@@ -292,19 +311,24 @@ function sln_render_settings_page() {
       <p style="color:#64748b;margin:4px 0 16px;">Shortcodes: <code>[starlight_notice]</code> &bull; <code>[starlight_notice featured="true"]</code></p>
 
       <details open style="background:#fff;padding:14px 20px;border:1px solid #ccd0d4;border-radius:6px;margin-bottom:14px;">
-        <summary style="font-size:1.05rem;font-weight:700;cursor:pointer;">1. Theme Preset &amp; Custom CSS</summary>
+        <summary style="font-size:1.05rem;font-weight:700;cursor:pointer;">1. Global Defaults &amp; Custom CSS</summary>
         <form id="sln-settings-main-form" method="post" style="margin-top:14px;">
           <?php wp_nonce_field('sln_settings_form'); ?>
-          <p>
-            <label><strong>Theme Preset:</strong></label> &nbsp;
-            <select name="theme">
-              <option value="match" <?php selected($s['theme'], 'match'); ?>>Match Severity Colors (Default)</option>
-              <option value="light" <?php selected($s['theme'], 'light'); ?>>Clean Light</option>
-              <option value="dark" <?php selected($s['theme'], 'dark'); ?>>Dark Slate</option>
-              <option value="high_contrast" <?php selected($s['theme'], 'high_contrast'); ?>>High Contrast (Black &amp; Gold)</option>
-            </select>
-          </p>
-          <p style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+          <p style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;">
+            <label><strong>Default Global Style:</strong>
+              <select name="theme">
+                <?php foreach ($styles as $k => $lbl) : ?>
+                  <option value="<?php echo esc_attr($k); ?>" <?php selected($s['theme'], $k); ?>><?php echo esc_html($lbl); ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <label><strong>Default Device Visibility:</strong>
+              <select name="default_device">
+                <option value="all" <?php selected($s['default_device'], 'all'); ?>>All Devices</option>
+                <option value="desktop" <?php selected($s['default_device'], 'desktop'); ?>>Desktop Only</option>
+                <option value="mobile" <?php selected($s['default_device'], 'mobile'); ?>>Mobile Only</option>
+              </select>
+            </label>
             <label><strong>Inline Radius:</strong> <input type="text" name="border_radius" value="<?php echo esc_attr($s['border_radius']); ?>" style="width:70px;"></label>
           </p>
           <p>
@@ -348,7 +372,10 @@ function sln_render_settings_page() {
 function sln_render_admin_page() {
     if (!current_user_can('manage_options')) return;
     $notices = sln_get_notices();
+    $locs    = sln_location_options();
+    $styles  = sln_style_options();
 
+    // Row actions
     if (isset($_GET['sln_action'], $_GET['sln_id'], $_GET['_wpnonce']) && wp_verify_nonce($_GET['_wpnonce'], 'sln_row_action')) {
         $target_id = sanitize_key($_GET['sln_id']);
         if ($_GET['sln_action'] === 'toggle') {
@@ -362,6 +389,21 @@ function sln_render_admin_page() {
             update_option(SLN_OPTION_KEY, $notices);
         }
         echo '<div class="notice notice-success is-dismissible"><p>Notice updated.</p></div>';
+    }
+
+    // Inline on-the-fly Location / Style update
+    if (isset($_POST['sln_inline_id'], $_POST['sln_inline_field'], $_POST['sln_inline_val']) && check_admin_referer('sln_inline_edit')) {
+        $tid   = sanitize_key($_POST['sln_inline_id']);
+        $field = sanitize_key($_POST['sln_inline_field']);
+        $val   = sanitize_key($_POST['sln_inline_val']);
+        if (in_array($field, array('placement', 'severity'), true)) {
+            foreach ($notices as &$n) {
+                if ($n['id'] === $tid) $n[$field] = $val;
+            }
+            unset($n);
+            update_option(SLN_OPTION_KEY, $notices);
+            echo '<div class="notice notice-success is-dismissible"><p>Updated ' . esc_html($field) . '.</p></div>';
+        }
     }
 
     if (isset($_POST['sln_save_notice']) && check_admin_referer('sln_save_form')) {
@@ -383,7 +425,7 @@ function sln_render_admin_page() {
             'cta_new_tab'      => !empty($_POST['cta_new_tab']) ? 1 : 0,
             'placement'        => sanitize_key($_POST['placement']),
             'severity'         => sanitize_key($_POST['severity']),
-            'targets'          => '',
+            'device'           => sanitize_key($_POST['device'] ?? 'global'),
             'start_date'       => sanitize_text_field($_POST['start_date']),
             'end_date'         => sanitize_text_field($_POST['end_date']),
             'countdown_label'  => sanitize_text_field($_POST['countdown_label'] ?? ''),
@@ -405,9 +447,9 @@ function sln_render_admin_page() {
         $ids = array_map('sanitize_key', wp_unslash($_POST['sln_ids']));
         foreach ($notices as &$n) {
             if (!in_array($n['id'], $ids, true)) continue;
-            if ($act === 'on')       $n['active'] = 1;
-            elseif ($act === 'off')  $n['active'] = 0;
-            elseif ($act === 'star') $n['featured'] = 1;
+            if ($act === 'on')         $n['active'] = 1;
+            elseif ($act === 'off')    $n['active'] = 0;
+            elseif ($act === 'star')   $n['featured'] = 1;
             elseif ($act === 'unstar') $n['featured'] = 0;
         }
         unset($n);
@@ -433,35 +475,44 @@ function sln_render_admin_page() {
 
       <div id="sln-add-modal" style="display:<?php echo $edit_item ? 'flex' : 'none'; ?>;position:fixed;inset:0;background:rgba(15,23,42,0.45);z-index:100000;justify-content:flex-end;">
         <div style="background:#fff;width:480px;max-width:95vw;height:100%;padding:28px 24px;box-shadow:-8px 0 30px rgba(0,0,0,0.2);overflow-y:auto;box-sizing:border-box;">
-          <h2 style="margin-top:12px;"><?php echo $edit_item ? 'Edit Notice' : 'Add Notice'; ?></h2>
           <form method="post">
             <?php wp_nonce_field('sln_save_form'); ?>
             <input type="hidden" name="id" value="<?php echo esc_attr($edit_item['id'] ?? ''); ?>">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;margin-bottom:14px;">
+              <h2 style="margin:0;"><?php echo $edit_item ? 'Edit Notice' : 'Add Notice'; ?></h2>
+              <label title="★ Persistent (no × close button)" style="cursor:pointer;display:flex;align-items:center;gap:5px;background:#fffbeb;border:1px solid #fde68a;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;">
+                <input type="checkbox" name="featured" value="1" <?php checked(!empty($edit_item['featured'])); ?>>
+                <span style="color:#d97706;font-size:15px;">&#9733;</span> Persistent
+              </label>
+            </div>
+
             <p><label><strong>Title (Internal) *</strong></label><br><input type="text" name="title" class="large-text" required value="<?php echo esc_attr($edit_item['title'] ?? ''); ?>"></p>
             <p><label><strong>Notice Message *</strong></label><br><textarea name="message" rows="3" class="large-text" required><?php echo esc_textarea($edit_item['message'] ?? ''); ?></textarea></p>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-              <p><label><strong>Button Text</strong> <small style="color:#64748b;">(blank = whole banner links)</small></label><br><input type="text" name="cta_label" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_label'] ?? ''); ?>" placeholder="View Calendar →"></p>
-              <p><label><strong>Link URL</strong></label><br><input type="url" name="cta_url" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_url'] ?? ''); ?>" placeholder="https://..."></p>
+              <div>
+                <p style="margin-bottom:4px;"><label><strong>Link URL</strong></label><br><input type="url" name="cta_url" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_url'] ?? ''); ?>" placeholder="https://..."></p>
+                <label style="font-size:12px;color:#475569;"><input type="checkbox" name="cta_new_tab" value="1" <?php checked(!empty($edit_item['cta_new_tab'])); ?>> Open link in new tab</label>
+              </div>
+              <div>
+                <p style="margin-bottom:4px;"><label><strong>Button Text</strong> <small style="color:#64748b;">(blank = whole banner)</small></label><br><input type="text" name="cta_label" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_label'] ?? ''); ?>" placeholder="View Calendar →"></p>
+              </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;">
               <p><label><strong>Location</strong></label><br>
                 <select name="placement" style="width:100%;">
-                  <option value="topbar" <?php selected($edit_item['placement'] ?? 'topbar', 'topbar'); ?>>Top Bar</option>
-                  <option value="below_header" <?php selected($edit_item['placement'] ?? '', 'below_header'); ?>>Below Header</option>
-                  <option value="bottombar" <?php selected($edit_item['placement'] ?? '', 'bottombar'); ?>>Bottom Bar</option>
-                  <option value="slidein_right" <?php selected($edit_item['placement'] ?? '', 'slidein_right'); ?>>Slide-In Right</option>
-                  <option value="slidein_left" <?php selected($edit_item['placement'] ?? '', 'slidein_left'); ?>>Slide-In Left</option>
-                  <option value="shortcode" <?php selected($edit_item['placement'] ?? '', 'shortcode'); ?>>Shortcode</option>
+                  <?php foreach ($locs as $k => $lbl) : ?><option value="<?php echo esc_attr($k); ?>" <?php selected($edit_item['placement'] ?? 'topbar', $k); ?>><?php echo esc_html($lbl); ?></option><?php endforeach; ?>
                 </select>
               </p>
-              <p><label><strong>Severity</strong></label><br>
+              <p><label><strong>Style</strong></label><br>
                 <select name="severity" style="width:100%;">
-                  <option value="urgent" <?php selected($edit_item['severity'] ?? 'urgent', 'urgent'); ?>>Urgent Red</option>
-                  <option value="info" <?php selected($edit_item['severity'] ?? '', 'info'); ?>>Stewardship Green</option>
-                  <option value="warning" <?php selected($edit_item['severity'] ?? '', 'warning'); ?>>Warning Amber</option>
-                  <option value="slate" <?php selected($edit_item['severity'] ?? '', 'slate'); ?>>Slate Neutral</option>
+                  <?php foreach ($styles as $k => $lbl) : ?><option value="<?php echo esc_attr($k); ?>" <?php selected($edit_item['severity'] ?? 'global', $k); ?>><?php echo esc_html($lbl); ?></option><?php endforeach; ?>
                 </select>
               </p>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
               <p><label><strong>Button Style</strong></label><br>
                 <select name="cta_style" style="width:100%;">
                   <option value="solid" <?php selected($edit_item['cta_style'] ?? 'solid', 'solid'); ?>>Solid Pill</option>
@@ -469,7 +520,16 @@ function sln_render_admin_page() {
                   <option value="link" <?php selected($edit_item['cta_style'] ?? '', 'link'); ?>>Text Link</option>
                 </select>
               </p>
+              <p><label><strong>Device Visibility</strong></label><br>
+                <select name="device" style="width:100%;">
+                  <option value="global" <?php selected($edit_item['device'] ?? 'global', 'global'); ?>>Global Default</option>
+                  <option value="all" <?php selected($edit_item['device'] ?? '', 'all'); ?>>All Devices</option>
+                  <option value="desktop" <?php selected($edit_item['device'] ?? '', 'desktop'); ?>>Desktop Only</option>
+                  <option value="mobile" <?php selected($edit_item['device'] ?? '', 'mobile'); ?>>Mobile Only</option>
+                </select>
+              </p>
             </div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
               <p><label><strong>Countdown Label</strong></label><br><input type="text" name="countdown_label" style="width:100%;" value="<?php echo esc_attr($edit_item['countdown_label'] ?? ''); ?>" placeholder="Starts in"></p>
               <p><label><strong>Countdown Target</strong></label><br><input type="datetime-local" name="countdown_target" style="width:100%;" value="<?php echo esc_attr($edit_item['countdown_target'] ?? ''); ?>"></p>
@@ -478,11 +538,8 @@ function sln_render_admin_page() {
               <p><label><strong>Start Date</strong></label><br><input type="date" name="start_date" style="width:100%;" value="<?php echo esc_attr($edit_item['start_date'] ?? ''); ?>"></p>
               <p><label><strong>End Date</strong></label><br><input type="date" name="end_date" style="width:100%;" value="<?php echo esc_attr($edit_item['end_date'] ?? ''); ?>"></p>
             </div>
-            <p>
-              <label title="Priority / Persistent Notice — cannot be dismissed"><input type="checkbox" name="featured" value="1" <?php checked(!empty($edit_item['featured'])); ?>> <span style="color:#d97706;">&#9733;</span> Persistent (no &times; button)</label> &nbsp;&nbsp;
-              <label><input type="checkbox" name="cta_new_tab" value="1" <?php checked(!empty($edit_item['cta_new_tab'])); ?>> Open link in new tab</label>
-            </p>
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;">
               <?php if ($edit_item) : ?>
                 <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices')); ?>" class="button">Cancel</a>
               <?php else : ?>
@@ -493,6 +550,21 @@ function sln_render_admin_page() {
           </form>
         </div>
       </div>
+
+      <form method="post" id="slnInlineForm" style="display:none;">
+        <?php wp_nonce_field('sln_inline_edit'); ?>
+        <input type="hidden" name="sln_inline_id" id="slnInlineId">
+        <input type="hidden" name="sln_inline_field" id="slnInlineField">
+        <input type="hidden" name="sln_inline_val" id="slnInlineVal">
+      </form>
+      <script>
+        function slnInlineSave(id, field, val) {
+          document.getElementById('slnInlineId').value = id;
+          document.getElementById('slnInlineField').value = field;
+          document.getElementById('slnInlineVal').value = val;
+          document.getElementById('slnInlineForm').submit();
+        }
+      </script>
 
       <form method="post">
         <?php wp_nonce_field('sln_list_bulk'); ?>
@@ -522,9 +594,10 @@ function sln_render_admin_page() {
           <thead>
             <tr>
               <td class="manage-column column-cb check-column"><input type="checkbox" onclick="document.querySelectorAll('.sln-row-cb').forEach(c=>c.checked=this.checked);"></td>
-              <th title="Priority / Persistent Notice (cannot be dismissed)" style="width:28px;text-align:center;cursor:help;">&#9734;</th>
+              <th title="Persistent (no × button)" style="width:28px;text-align:center;cursor:help;">&#9734;</th>
               <th title="Visible / Hidden" style="width:28px;text-align:center;cursor:help;"><span class="dashicons dashicons-visibility" style="font-size:16px;width:16px;height:16px;"></span></th>
-              <th style="width:110px;">Location</th>
+              <th style="width:130px;">Location</th>
+              <th style="width:155px;">Style</th>
               <th>Notice Title</th>
               <th>Schedule</th>
               <th>Shortcode</th>
@@ -538,7 +611,7 @@ function sln_render_admin_page() {
               return true;
           }));
           if (empty($filtered_n)) : ?>
-            <tr><td colspan="7">No notices found. Click <strong>+ Add Notice</strong> above.</td></tr>
+            <tr><td colspan="8">No notices found. Click <strong>+ Add Notice</strong> above.</td></tr>
           <?php else : foreach ($filtered_n as $n) :
               $toggle_url  = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=toggle&sln_id=' . urlencode($n['id'])), 'sln_row_action');
               $feature_url = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=feature&sln_id=' . urlencode($n['id'])), 'sln_row_action');
@@ -549,9 +622,18 @@ function sln_render_admin_page() {
           ?>
             <tr class="sln-row" style="<?php echo !$is_on ? 'opacity:0.5;' : ''; ?>">
               <th scope="row" class="check-column"><input type="checkbox" class="sln-row-cb" name="sln_ids[]" value="<?php echo esc_attr($n['id']); ?>"></th>
-              <td style="text-align:center;"><a href="<?php echo esc_url($feature_url); ?>" style="text-decoration:none;font-size:18px;color:<?php echo $is_feat ? '#d97706' : '#94a3b8'; ?>;" title="★ Priority / Persistent Notice (cannot be dismissed)"><?php echo $is_feat ? '&#9733;' : '&#9734;'; ?></a></td>
+              <td style="text-align:center;"><a href="<?php echo esc_url($feature_url); ?>" style="text-decoration:none;font-size:18px;color:<?php echo $is_feat ? '#d97706' : '#94a3b8'; ?>;" title="★ Persistent (no × button)"><?php echo $is_feat ? '&#9733;' : '&#9734;'; ?></a></td>
               <td style="text-align:center;"><a href="<?php echo esc_url($toggle_url); ?>" style="text-decoration:none;color:<?php echo $is_on ? '#15803d' : '#b91c1c'; ?>;" title="<?php echo $is_on ? 'Visible (Click to hide)' : 'Hidden (Click to show)'; ?>"><span class="dashicons <?php echo $is_on ? 'dashicons-visibility' : 'dashicons-hidden'; ?>"></span></a></td>
-              <td><span style="display:inline-block;background:#f1f5f9;color:#1e293b;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;"><?php echo esc_html($n['placement']); ?></span></td>
+              <td>
+                <select onchange="slnInlineSave('<?php echo esc_js($n['id']); ?>', 'placement', this.value)" style="max-width:125px;font-size:12px;">
+                  <?php foreach ($locs as $lk => $ll) : ?><option value="<?php echo esc_attr($lk); ?>" <?php selected($n['placement'] ?? 'topbar', $lk); ?>><?php echo esc_html($ll); ?></option><?php endforeach; ?>
+                </select>
+              </td>
+              <td>
+                <select onchange="slnInlineSave('<?php echo esc_js($n['id']); ?>', 'severity', this.value)" style="max-width:150px;font-size:12px;">
+                  <?php foreach ($styles as $sk => $sl) : ?><option value="<?php echo esc_attr($sk); ?>" <?php selected($n['severity'] ?? 'global', $sk); ?>><?php echo esc_html($sl); ?></option><?php endforeach; ?>
+                </select>
+              </td>
               <td>
                 <strong><?php echo esc_html($n['title']); ?></strong><br>
                 <span style="color:#475569;"><?php echo esc_html(wp_strip_all_tags($n['message'])); ?></span>
@@ -575,7 +657,7 @@ function sln_render_admin_page() {
 add_filter('pre_set_site_transient_update_plugins', function ($transient) {
     if (empty($transient->checked)) return $transient;
     $plugin_file = plugin_basename(__FILE__);
-    $cur_ver     = $transient->checked[$plugin_file] ?? '2.6.0';
+    $cur_ver     = $transient->checked[$plugin_file] ?? '2.8.0';
     $rel         = get_transient('sln_gh_release');
     if ($rel === false) {
         $resp = wp_remote_get('https://api.github.com/repos/remarkablepc/Starlight-Notices/releases/latest', array('timeout' => 8, 'headers' => array('Accept' => 'application/vnd.github.v3+json')));
