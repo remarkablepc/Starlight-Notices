@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Description: Lightweight multi-zone urgent notices & announcement bars (Top Bar, Below Header, Bottom Bar, Corner Slide-Ins, and [starlight_notice] shortcode) with Divi header auto-offset, live countdown timer, CTA button styles, Theme Presets, Custom CSS, ON/OFF toggle, and 1-click ★ persistent star.
- * Version: 2.5.0
+ * Version: 2.6.0
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -17,8 +17,11 @@ define('SLN_SETTINGS_KEY', 'starlight_notices_settings');
 function sln_get_settings() {
     $s = get_option(SLN_SETTINGS_KEY, array());
     if (!is_array($s)) $s = array();
-    if (!isset($s['theme']))      $s['theme'] = 'match';
-    if (!isset($s['custom_css'])) $s['custom_css'] = '';
+    if (!isset($s['theme']))         $s['theme'] = 'match';
+    if (!isset($s['accent_color']))  $s['accent_color'] = '';
+    if (!isset($s['text_color']))    $s['text_color'] = '';
+    if (!isset($s['border_radius'])) $s['border_radius'] = '8px';
+    if (!isset($s['custom_css']))    $s['custom_css'] = '';
     return $s;
 }
 
@@ -114,7 +117,7 @@ function sln_output_css() {
       .sln-slidein-right { right: 20px; }
       .sln-slidein-left  { left: 20px; }
       .sln-slidein-right .sln-close, .sln-slidein-left .sln-close { top: 14px; transform: none; }
-      .sln-inline { padding: 16px 22px; border-radius: 8px; margin: 12px 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 1rem; font-weight: 600; position: relative; }
+      .sln-inline { padding: 16px 22px; border-radius: <?php echo esc_attr($s['border_radius'] ?: '8px'); ?>; margin: 12px 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 1rem; font-weight: 600; position: relative; }
       .sln-close { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; opacity: 0.85; }
       .sln-countdown { display: inline-block; background: rgba(0, 0, 0, 0.28); padding: 3px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; margin: 0 8px; letter-spacing: 0.02em; }
       .sln-cta { display: inline-block; margin-left: 10px; font-weight: 700; text-decoration: none; vertical-align: middle; }
@@ -274,8 +277,11 @@ function sln_render_settings_page() {
     if (!current_user_can('manage_options')) return;
     $s = sln_get_settings();
     if (isset($_POST['sln_save_settings']) && check_admin_referer('sln_settings_form')) {
-        $s['theme']      = sanitize_key($_POST['theme'] ?? 'match');
-        $s['custom_css'] = wp_strip_all_tags(wp_unslash($_POST['custom_css'] ?? ''));
+        $s['theme']         = sanitize_key($_POST['theme'] ?? 'match');
+        $s['accent_color']  = sanitize_hex_color($_POST['accent_color'] ?? '') ?: '';
+        $s['text_color']    = sanitize_hex_color($_POST['text_color'] ?? '') ?: '';
+        $s['border_radius'] = sanitize_text_field($_POST['border_radius'] ?? '8px');
+        $s['custom_css']    = wp_strip_all_tags(wp_unslash($_POST['custom_css'] ?? ''));
         update_option(SLN_SETTINGS_KEY, $s);
         echo '<div class="notice notice-success is-dismissible"><p>Settings saved.</p></div>';
     }
@@ -297,6 +303,9 @@ function sln_render_settings_page() {
               <option value="dark" <?php selected($s['theme'], 'dark'); ?>>Dark Slate</option>
               <option value="high_contrast" <?php selected($s['theme'], 'high_contrast'); ?>>High Contrast (Black &amp; Gold)</option>
             </select>
+          </p>
+          <p style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+            <label><strong>Inline Radius:</strong> <input type="text" name="border_radius" value="<?php echo esc_attr($s['border_radius']); ?>" style="width:70px;"></label>
           </p>
           <p>
             <label><strong>Custom CSS:</strong></label><br>
@@ -548,5 +557,35 @@ function sln_render_admin_page() {
         </table>
       </form>
     </div>
+    <?php
+}
+
+// Lightweight GitHub Releases Updater (remarkablepc/Starlight-Notices)
+add_filter('pre_set_site_transient_update_plugins', function ($transient) {
+    if (empty($transient->checked)) return $transient;
+    $plugin_file = plugin_basename(__FILE__);
+    $cur_ver     = $transient->checked[$plugin_file] ?? '2.6.0';
+    $rel         = get_transient('sln_gh_release');
+    if ($rel === false) {
+        $resp = wp_remote_get('https://api.github.com/repos/remarkablepc/Starlight-Notices/releases/latest', array('timeout' => 8, 'headers' => array('Accept' => 'application/vnd.github.v3+json')));
+        if (!is_wp_error($resp) && wp_remote_retrieve_response_code($resp) === 200) {
+            $rel = json_decode(wp_remote_retrieve_body($resp), true);
+            set_transient('sln_gh_release', $rel, 6 * HOUR_IN_SECONDS);
+        }
+    }
+    if (is_array($rel) && !empty($rel['tag_name'])) {
+        $new_ver = ltrim($rel['tag_name'], 'v');
+        if (version_compare($new_ver, $cur_ver, '>')) {
+            $transient->response[$plugin_file] = (object) array(
+                'slug'        => 'starlight-notices',
+                'plugin'      => $plugin_file,
+                'new_version' => $new_ver,
+                'url'         => $rel['html_url'] ?? 'https://github.com/remarkablepc/Starlight-Notices',
+                'package'     => $rel['assets'][0]['browser_download_url'] ?? ($rel['zipball_url'] ?? ''),
+            );
+        }
+    }
+    return $transient;
+});
     <?php
 }
