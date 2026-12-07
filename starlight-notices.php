@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Description: Lightweight multi-zone urgent notices & announcement bars (Top Bar, Below Header, Bottom Bar, Corner Slide-Ins, and [starlight_notice] shortcode) with Divi header auto-offset, live countdown timer, CTA button styles, Theme Presets, Custom CSS, ON/OFF toggle, and 1-click ★ persistent star.
- * Version: 1.4.0
+ * Version: 2.0.0
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -342,6 +342,25 @@ function sln_render_admin_page() {
         echo '<div class="notice notice-success is-dismissible"><p>Notice saved.</p></div>';
     }
 
+    if (isset($_POST['sln_apply_bulk']) && check_admin_referer('sln_list_bulk') && !empty($_POST['sln_ids']) && is_array($_POST['sln_ids'])) {
+        $act = sanitize_key($_POST['sln_bulk_action'] ?? '');
+        $ids = array_map('sanitize_key', wp_unslash($_POST['sln_ids']));
+        foreach ($notices as &$n) {
+            if (!in_array($n['id'], $ids, true)) continue;
+            if ($act === 'on')       $n['active'] = 1;
+            elseif ($act === 'off')  $n['active'] = 0;
+            elseif ($act === 'star') $n['featured'] = 1;
+            elseif ($act === 'unstar') $n['featured'] = 0;
+        }
+        unset($n);
+        if ($act === 'delete') {
+            $notices = array_values(array_filter($notices, function ($n) use ($ids) { return !in_array($n['id'], $ids, true); }));
+        }
+        update_option(SLN_OPTION_KEY, $notices);
+        echo '<div class="notice notice-success is-dismissible"><p>Bulk action applied to ' . count($ids) . ' notice(s).</p></div>';
+    }
+
+    $view      = sanitize_key($_GET['view'] ?? 'all');
     $edit_item = null;
     if (isset($_GET['edit'])) {
         $eid = sanitize_key($_GET['edit']);
@@ -349,112 +368,145 @@ function sln_render_admin_page() {
     }
     ?>
     <div class="wrap">
-      <h1 class="wp-heading-inline">&#9733; Starlight Notices</h1>
-      <button type="button" class="page-title-action" onclick="document.getElementById('sln-add-drawer').style.display=(document.getElementById('sln-add-drawer').style.display==='none'?'block':'none');">+ Add Notice</button>
+      <h1 class="wp-heading-inline">&#9733; Starlight &mdash; Notices</h1>
+      <button type="button" class="page-title-action" onclick="document.getElementById('sln-add-modal').style.display='flex';">+ Add Notice</button>
+      <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices-settings')); ?>" class="page-title-action">Settings</a>
       <hr class="wp-header-end">
 
-      <div id="sln-add-drawer" style="display:<?php echo $edit_item ? 'block' : 'none'; ?>;max-width:740px;background:#fff;padding:20px;border:1px solid #ccd0d4;border-radius:6px;margin:14px 0;">
-        <h2 style="margin-top:0;"><?php echo $edit_item ? 'Edit Notice' : 'Add New Notice'; ?></h2>
-        <form method="post">
-          <?php wp_nonce_field('sln_save_form'); ?>
-          <input type="hidden" name="id" value="<?php echo esc_attr($edit_item['id'] ?? ''); ?>">
-          <table class="form-table">
-            <tr><th><label>Title (Internal)</label></th><td><input type="text" name="title" class="regular-text" required value="<?php echo esc_attr($edit_item['title'] ?? ''); ?>"></td></tr>
-            <tr><th><label>Notice Message</label></th><td><textarea name="message" rows="3" class="large-text" required><?php echo esc_textarea($edit_item['message'] ?? ''); ?></textarea></td></tr>
-            <tr><th><label>Button Text (Optional)</label></th><td><input type="text" name="cta_label" class="regular-text" value="<?php echo esc_attr($edit_item['cta_label'] ?? ''); ?>" placeholder="View Calendar →"></td></tr>
-            <tr><th><label>Button URL (Optional)</label></th><td><input type="url" name="cta_url" class="regular-text" value="<?php echo esc_attr($edit_item['cta_url'] ?? ''); ?>" placeholder="https://hiwasseefree.org/wp/what-we-do/events/"></td></tr>
-            <tr>
-              <th><label>Button Style</label></th>
-              <td>
-                <select name="cta_style">
-                  <option value="solid" <?php selected($edit_item['cta_style'] ?? 'solid', 'solid'); ?>>Solid Pill Button</option>
-                  <option value="outline" <?php selected($edit_item['cta_style'] ?? '', 'outline'); ?>>Outline Pill Button</option>
-                  <option value="link" <?php selected($edit_item['cta_style'] ?? '', 'link'); ?>>Underlined Text Link</option>
+      <div id="sln-add-modal" style="display:<?php echo $edit_item ? 'flex' : 'none'; ?>;position:fixed;inset:0;background:rgba(15,23,42,0.5);z-index:100000;align-items:center;justify-content:center;padding:20px;">
+        <div style="background:#fff;border-radius:8px;max-width:680px;width:100%;padding:24px;box-shadow:0 20px 45px rgba(0,0,0,0.25);max-height:90vh;overflow-y:auto;">
+          <h2 style="margin-top:0;"><?php echo $edit_item ? 'Edit Notice' : 'Add Notice'; ?></h2>
+          <form method="post">
+            <?php wp_nonce_field('sln_save_form'); ?>
+            <input type="hidden" name="id" value="<?php echo esc_attr($edit_item['id'] ?? ''); ?>">
+            <p><label><strong>Title (Internal) *</strong></label><br><input type="text" name="title" class="large-text" required value="<?php echo esc_attr($edit_item['title'] ?? ''); ?>"></p>
+            <p><label><strong>Notice Message *</strong></label><br><textarea name="message" rows="3" class="large-text" required><?php echo esc_textarea($edit_item['message'] ?? ''); ?></textarea></p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <p><label><strong>Button Text</strong></label><br><input type="text" name="cta_label" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_label'] ?? ''); ?>" placeholder="View Calendar →"></p>
+              <p><label><strong>Button URL</strong></label><br><input type="url" name="cta_url" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_url'] ?? ''); ?>" placeholder="https://..."></p>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+              <p><label><strong>Location</strong></label><br>
+                <select name="placement" style="width:100%;">
+                  <option value="topbar" <?php selected($edit_item['placement'] ?? 'topbar', 'topbar'); ?>>Top Bar</option>
+                  <option value="below_header" <?php selected($edit_item['placement'] ?? '', 'below_header'); ?>>Below Header</option>
+                  <option value="bottombar" <?php selected($edit_item['placement'] ?? '', 'bottombar'); ?>>Bottom Bar</option>
+                  <option value="slidein_right" <?php selected($edit_item['placement'] ?? '', 'slidein_right'); ?>>Slide-In Right</option>
+                  <option value="slidein_left" <?php selected($edit_item['placement'] ?? '', 'slidein_left'); ?>>Slide-In Left</option>
+                  <option value="shortcode" <?php selected($edit_item['placement'] ?? '', 'shortcode'); ?>>Shortcode</option>
                 </select>
-                &nbsp; <label><input type="checkbox" name="cta_new_tab" value="1" <?php checked(!empty($edit_item['cta_new_tab'])); ?>> Open in new tab</label>
-              </td>
-            </tr>
-            <tr>
-              <th><label>Location / Placement</label></th>
-              <td>
-                <select name="placement">
-                  <option value="topbar" <?php selected($edit_item['placement'] ?? 'topbar', 'topbar'); ?>>Top Bar (Above Header — Auto-Offsets Menu)</option>
-                  <option value="below_header" <?php selected($edit_item['placement'] ?? '', 'below_header'); ?>>Below Header (Top of Content)</option>
-                  <option value="bottombar" <?php selected($edit_item['placement'] ?? '', 'bottombar'); ?>>Fixed Bottom Bar</option>
-                  <option value="slidein_right" <?php selected($edit_item['placement'] ?? '', 'slidein_right'); ?>>Corner Slide-In (Bottom Right)</option>
-                  <option value="slidein_left" <?php selected($edit_item['placement'] ?? '', 'slidein_left'); ?>>Corner Slide-In (Bottom Left)</option>
-                  <option value="shortcode" <?php selected($edit_item['placement'] ?? '', 'shortcode'); ?>>Inline Shortcode ([starlight_notice])</option>
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <th><label>Style / Severity</label></th>
-              <td>
-                <select name="severity">
+              </p>
+              <p><label><strong>Severity</strong></label><br>
+                <select name="severity" style="width:100%;">
                   <option value="urgent" <?php selected($edit_item['severity'] ?? 'urgent', 'urgent'); ?>>Urgent Red</option>
                   <option value="info" <?php selected($edit_item['severity'] ?? '', 'info'); ?>>Stewardship Green</option>
                   <option value="warning" <?php selected($edit_item['severity'] ?? '', 'warning'); ?>>Warning Amber</option>
                   <option value="slate" <?php selected($edit_item['severity'] ?? '', 'slate'); ?>>Slate Neutral</option>
                 </select>
-              </td>
-            </tr>
-            <tr>
-              <th><label>Countdown Timer (Optional)</label></th>
-              <td>
-                Label: <input type="text" name="countdown_label" class="regular-text" style="width:160px;" value="<?php echo esc_attr($edit_item['countdown_label'] ?? ''); ?>" placeholder="Starts in">
-                &nbsp; Target: <input type="datetime-local" name="countdown_target" value="<?php echo esc_attr($edit_item['countdown_target'] ?? ''); ?>">
-              </td>
-            </tr>
-            <tr><th><label>Target Pages (Optional)</label></th><td><input type="text" name="targets" class="regular-text" value="<?php echo esc_attr($edit_item['targets'] ?? ''); ?>" placeholder="Leave blank for all pages, or e.g. home, project-river"></td></tr>
-            <tr><th><label>Schedule (Optional)</label></th><td>Start: <input type="date" name="start_date" value="<?php echo esc_attr($edit_item['start_date'] ?? ''); ?>"> &nbsp; End: <input type="date" name="end_date" value="<?php echo esc_attr($edit_item['end_date'] ?? ''); ?>"></td></tr>
-            <tr><th><label>Options</label></th><td>
-              <label><input type="checkbox" name="active" value="1" <?php checked(!empty($edit_item['active']) || !$edit_item); ?>> Active (ON — Live on site)</label><br>
-              <label title="Priority / Persistent Notice — stays visible and cannot be dismissed"><input type="checkbox" name="featured" value="1" <?php checked(!empty($edit_item['featured'])); ?>> <span style="color:#d97706;font-size:16px;">&#9733;</span> <span style="color:#64748b;font-size:12px;">(Persistent — cannot be dismissed)</span></label><br>
-              <label><input type="checkbox" name="dismissible" value="1" <?php checked(!isset($edit_item['dismissible']) || !empty($edit_item['dismissible'])); ?>> Allow visitors to dismiss (if not &#9733;)</label>
-            </td></tr>
-          </table>
-          <p>
-            <button type="submit" name="sln_save_notice" class="button button-primary">Save Notice</button>
-            <?php if ($edit_item) : ?><a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices')); ?>" class="button" style="margin-left:8px;">Cancel</a><?php endif; ?>
-          </p>
-        </form>
+              </p>
+              <p><label><strong>Button Style</strong></label><br>
+                <select name="cta_style" style="width:100%;">
+                  <option value="solid" <?php selected($edit_item['cta_style'] ?? 'solid', 'solid'); ?>>Solid Pill</option>
+                  <option value="outline" <?php selected($edit_item['cta_style'] ?? '', 'outline'); ?>>Outline Pill</option>
+                  <option value="link" <?php selected($edit_item['cta_style'] ?? '', 'link'); ?>>Text Link</option>
+                </select>
+              </p>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <p><label><strong>Countdown Label</strong></label><br><input type="text" name="countdown_label" style="width:100%;" value="<?php echo esc_attr($edit_item['countdown_label'] ?? ''); ?>" placeholder="Starts in"></p>
+              <p><label><strong>Countdown Target</strong></label><br><input type="datetime-local" name="countdown_target" style="width:100%;" value="<?php echo esc_attr($edit_item['countdown_target'] ?? ''); ?>"></p>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <p><label><strong>Start Date</strong></label><br><input type="date" name="start_date" style="width:100%;" value="<?php echo esc_attr($edit_item['start_date'] ?? ''); ?>"></p>
+              <p><label><strong>End Date</strong></label><br><input type="date" name="end_date" style="width:100%;" value="<?php echo esc_attr($edit_item['end_date'] ?? ''); ?>"></p>
+            </div>
+            <p><label><strong>Target Pages (Optional)</strong></label><br><input type="text" name="targets" class="large-text" value="<?php echo esc_attr($edit_item['targets'] ?? ''); ?>" placeholder="Leave blank for all pages, or e.g. home, project-river"></p>
+            <p>
+              <label><input type="checkbox" name="active" value="1" <?php checked(!empty($edit_item['active']) || !$edit_item); ?>> Active (ON)</label> &nbsp;
+              <label title="Priority / Persistent Notice — cannot be dismissed"><input type="checkbox" name="featured" value="1" <?php checked(!empty($edit_item['featured'])); ?>> <span style="color:#d97706;">&#9733;</span> Persistent</label> &nbsp;
+              <label><input type="checkbox" name="dismissible" value="1" <?php checked(!isset($edit_item['dismissible']) || !empty($edit_item['dismissible'])); ?>> Dismissible</label> &nbsp;
+              <label><input type="checkbox" name="cta_new_tab" value="1" <?php checked(!empty($edit_item['cta_new_tab'])); ?>> New Tab</label>
+            </p>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+              <?php if ($edit_item) : ?>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices')); ?>" class="button">Cancel</a>
+              <?php else : ?>
+                <button type="button" class="button" onclick="document.getElementById('sln-add-modal').style.display='none';">Cancel</button>
+              <?php endif; ?>
+              <button type="submit" name="sln_save_notice" class="button button-primary">Save Notice</button>
+            </div>
+          </form>
+        </div>
       </div>
 
-      <table class="widefat striped" style="margin-top:16px;">
-        <thead>
-          <tr>
-            <th>Active</th>
-            <th title="Priority / Persistent Notice (cannot be dismissed)" style="cursor:help;">&#9733;</th>
-            <th>Title &amp; Message</th>
-            <th>Location</th>
-            <th>Countdown / Schedule</th>
-            <th>Shortcode</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-        <?php if (empty($notices)) : ?>
-          <tr><td colspan="7">No notices yet. Click <strong>+ Add Notice</strong> above.</td></tr>
-        <?php else : foreach ($notices as $n) :
-            $toggle_url  = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=toggle&sln_id=' . urlencode($n['id'])), 'sln_row_action');
-            $feature_url = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=feature&sln_id=' . urlencode($n['id'])), 'sln_row_action');
-            $del_url     = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=delete&sln_id=' . urlencode($n['id'])), 'sln_row_action');
-            $edit_url    = admin_url('admin.php?page=starlight-notices&edit=' . urlencode($n['id']));
-            $is_on       = !empty($n['active']);
-            $is_feat     = !empty($n['featured']);
-        ?>
-          <tr>
-            <td><a href="<?php echo esc_url($toggle_url); ?>" style="text-decoration:none;display:inline-block;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px;background:<?php echo $is_on ? '#dcfce7' : '#f1f5f9'; ?>;color:<?php echo $is_on ? '#166534' : '#475569'; ?>;"><?php echo $is_on ? 'ON' : 'OFF'; ?></a></td>
-            <td><a href="<?php echo esc_url($feature_url); ?>" style="text-decoration:none;font-size:18px;color:<?php echo $is_feat ? '#d97706' : '#94a3b8'; ?>;" title="★ Priority / Persistent Notice (cannot be dismissed)"><?php echo $is_feat ? '&#9733;' : '&#9734;'; ?></a></td>
-            <td><strong><?php echo esc_html($n['title']); ?></strong><br><span style="color:#475569;"><?php echo esc_html(wp_strip_all_tags($n['message'])); ?></span></td>
-            <td><?php echo esc_html($n['placement']); ?> (<?php echo esc_html($n['severity']); ?>)</td>
-            <td><?php if (!empty($n['countdown_target'])) : ?><strong>&#9201; <?php echo esc_html($n['countdown_target']); ?></strong><br><?php endif; ?><?php echo ($n['start_date'] || $n['end_date']) ? esc_html(($n['start_date'] ?: 'Now') . ' → ' . ($n['end_date'] ?: 'Always')) : 'Always'; ?></td>
-            <td><code>[starlight_notice id="<?php echo esc_html($n['id']); ?>"]</code></td>
-            <td><a href="<?php echo esc_url($edit_url); ?>">Edit</a> | <a href="<?php echo esc_url($del_url); ?>" onclick="return confirm('Delete this notice?');" style="color:#b91c1c;">Delete</a></td>
-          </tr>
-        <?php endforeach; endif; ?>
-        </tbody>
-      </table>
+      <form method="post">
+        <?php wp_nonce_field('sln_list_bulk'); ?>
+        <div class="tablenav top" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:12px 0;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span>
+              <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices&view=all')); ?>" style="text-decoration:none;<?php echo $view === 'all' ? 'font-weight:700;color:#0f172a;' : ''; ?>">All Notices</a> |
+              <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices&view=live')); ?>" style="text-decoration:none;<?php echo $view === 'live' ? 'font-weight:700;color:#0f172a;' : ''; ?>">Live (ON)</a> |
+              <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices&view=starred')); ?>" style="text-decoration:none;<?php echo $view === 'starred' ? 'font-weight:700;color:#0f172a;' : ''; ?>">Starred Only (&#9733;)</a>
+            </span>
+            <select name="sln_bulk_action">
+              <option value="">Bulk Actions</option>
+              <option value="on">Set ON</option>
+              <option value="off">Set OFF</option>
+              <option value="star">&#9733; Starred</option>
+              <option value="unstar">&#9734; Un-star</option>
+              <option value="delete">Delete</option>
+            </select>
+            <button type="submit" name="sln_apply_bulk" class="button action">Apply</button>
+          </div>
+          <div>
+            <input type="search" id="slnAdminSearch" placeholder="Search notices..." oninput="document.querySelectorAll('#slnAdminTable .sln-row').forEach(r=>r.style.display=(r.innerText.toLowerCase().indexOf(this.value.toLowerCase())!==-1?'':'none'));" style="min-width:210px;">
+          </div>
+        </div>
+
+        <table class="widefat striped" id="slnAdminTable">
+          <thead>
+            <tr>
+              <td class="manage-column column-cb check-column"><input type="checkbox" onclick="document.querySelectorAll('.sln-row-cb').forEach(c=>c.checked=this.checked);"></td>
+              <th title="Priority / Persistent Notice (cannot be dismissed)" style="cursor:help;">&#9733;</th>
+              <th>Active</th>
+              <th>Title &amp; Message</th>
+              <th>Location</th>
+              <th>Countdown / Schedule</th>
+              <th>Shortcode</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+          <?php
+          $filtered_n = array_values(array_filter($notices, function ($n) use ($view) {
+              if ($view === 'live')    return !empty($n['active']);
+              if ($view === 'starred') return !empty($n['featured']);
+              return true;
+          }));
+          if (empty($filtered_n)) : ?>
+            <tr><td colspan="8">No notices found. Click <strong>+ Add Notice</strong> above.</td></tr>
+          <?php else : foreach ($filtered_n as $n) :
+              $toggle_url  = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=toggle&sln_id=' . urlencode($n['id'])), 'sln_row_action');
+              $feature_url = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=feature&sln_id=' . urlencode($n['id'])), 'sln_row_action');
+              $del_url     = wp_nonce_url(admin_url('admin.php?page=starlight-notices&sln_action=delete&sln_id=' . urlencode($n['id'])), 'sln_row_action');
+              $edit_url    = admin_url('admin.php?page=starlight-notices&edit=' . urlencode($n['id']));
+              $is_on       = !empty($n['active']);
+              $is_feat     = !empty($n['featured']);
+          ?>
+            <tr class="sln-row">
+              <th scope="row" class="check-column"><input type="checkbox" class="sln-row-cb" name="sln_ids[]" value="<?php echo esc_attr($n['id']); ?>"></th>
+              <td><a href="<?php echo esc_url($feature_url); ?>" style="text-decoration:none;font-size:18px;color:<?php echo $is_feat ? '#d97706' : '#94a3b8'; ?>;" title="★ Priority / Persistent Notice (cannot be dismissed)"><?php echo $is_feat ? '&#9733;' : '&#9734;'; ?></a></td>
+              <td><a href="<?php echo esc_url($toggle_url); ?>" style="text-decoration:none;display:inline-block;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px;background:<?php echo $is_on ? '#dcfce7' : '#f1f5f9'; ?>;color:<?php echo $is_on ? '#166534' : '#475569'; ?>;"><?php echo $is_on ? 'ON' : 'OFF'; ?></a></td>
+              <td><strong><?php echo esc_html($n['title']); ?></strong><br><span style="color:#475569;"><?php echo esc_html(wp_strip_all_tags($n['message'])); ?></span></td>
+              <td><?php echo esc_html($n['placement']); ?> (<?php echo esc_html($n['severity']); ?>)</td>
+              <td><?php if (!empty($n['countdown_target'])) : ?><strong>&#9201; <?php echo esc_html($n['countdown_target']); ?></strong><br><?php endif; ?><?php echo ($n['start_date'] || $n['end_date']) ? esc_html(($n['start_date'] ?: 'Now') . ' → ' . ($n['end_date'] ?: 'Always')) : 'Always'; ?></td>
+              <td><code>[starlight_notice id="<?php echo esc_html($n['id']); ?>"]</code></td>
+              <td><a href="<?php echo esc_url($edit_url); ?>">Edit</a> | <a href="<?php echo esc_url($del_url); ?>" onclick="return confirm('Delete this notice?');" style="color:#b91c1c;">Delete</a></td>
+            </tr>
+          <?php endforeach; endif; ?>
+          </tbody>
+        </table>
+      </form>
     </div>
     <?php
 }
