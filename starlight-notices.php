@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Description: Lightweight multi-zone urgent notices & announcement bars (Top Bar, Below Header, Bottom Bar, Corner Slide-Ins, and [starlight_notice] shortcode) with Divi header auto-offset, live countdown timer, CTA button styles, Theme Presets, Custom CSS, ON/OFF toggle, and 1-click ★ persistent star.
- * Version: 2.6.0
+ * Version: 2.7.0
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -293,7 +293,7 @@ function sln_render_settings_page() {
 
       <details open style="background:#fff;padding:14px 20px;border:1px solid #ccd0d4;border-radius:6px;margin-bottom:14px;">
         <summary style="font-size:1.05rem;font-weight:700;cursor:pointer;">1. Theme Preset &amp; Custom CSS</summary>
-        <form method="post" style="margin-top:14px;">
+        <form id="sln-settings-main-form" method="post" style="margin-top:14px;">
           <?php wp_nonce_field('sln_settings_form'); ?>
           <p>
             <label><strong>Theme Preset:</strong></label> &nbsp;
@@ -315,13 +315,23 @@ function sln_render_settings_page() {
         </form>
       </details>
 
-      <div style="background:#fff;padding:18px 20px;border:1px solid #ccd0d4;border-radius:6px;">
+      <div style="background:#fff;padding:18px 20px;border:1px solid #ccd0d4;border-radius:6px;margin-bottom:64px;">
         <h2 style="margin-top:0;">2. Live Preview</h2>
+        <div style="border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;background:#f8fafc;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12px;">Click to Copy Shortcode:</strong>
+            <button type="button" class="button button-small" onclick="navigator.clipboard.writeText(document.getElementById('slnCopyCode').innerText);this.innerText='Copied!';setTimeout(()=>this.innerText='Copy',1500);">Copy</button>
+          </div>
+          <code id="slnCopyCode" style="display:block;padding:8px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:4px;cursor:pointer;" onclick="navigator.clipboard.writeText(this.innerText);">[starlight_notice]</code>
+        </div>
+        <p style="margin:0 0 12px;">
+          <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices-settings')); ?>" class="button">&#8635; Refresh Preview</a>
+        </p>
         <div style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#ffffff;">
           <?php
           $preview_notices = array_values(array_filter(sln_get_notices(), function ($n) { return !empty($n['active']); }));
           if (empty($preview_notices)) {
-              echo '<p>No active (ON) notices to preview.</p>';
+              echo '<p>No active notices to preview.</p>';
           } else {
               foreach ($preview_notices as $pn) {
                   echo sln_render_notice_box($pn, 'sln-inline');
@@ -330,6 +340,7 @@ function sln_render_settings_page() {
           ?>
         </div>
       </div>
+      <button type="submit" form="sln-settings-main-form" name="sln_save_settings" style="position:fixed;right:28px;bottom:28px;z-index:9999;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 8px 24px rgba(37,99,235,0.35);">&#10003; Save All Settings</button>
     </div>
     <?php
 }
