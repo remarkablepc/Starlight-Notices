@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Description: Lightweight multi-zone urgent notices & announcement bars (Top Bar, Below Header, Bottom Bar, Corner Slide-Ins, and [starlight_notice] shortcode) with Divi header auto-offset, live countdown timer, CTA button styles, Theme Presets, Custom CSS, ON/OFF toggle, and 1-click ★ persistent star.
- * Version: 2.3.0
+ * Version: 2.5.0
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -197,7 +197,7 @@ function sln_render_notice_box($notice, $class) {
     $c = sln_severity_colors($notice['severity'] ?? 'urgent');
     $id = esc_attr($notice['id']);
     $is_persistent = !empty($notice['featured']);
-    $dismiss = (!$is_persistent && !empty($notice['dismissible']))
+    $dismiss = !$is_persistent
         ? '<button type="button" class="sln-close" aria-label="Dismiss notice" onclick="slnDismiss(\'' . $id . '\', this)">&times;</button>'
         : '';
 
@@ -208,9 +208,10 @@ function sln_render_notice_box($notice, $class) {
     }
 
     $cta = '';
-    if (!empty($notice['cta_label']) && !empty($notice['cta_url'])) {
+    $body_html = wp_kses_post($notice['message']) . $countdown;
+    $target_attr = !empty($notice['cta_new_tab']) ? ' target="_blank" rel="noopener"' : '';
+    if (!empty($notice['cta_url']) && !empty($notice['cta_label'])) {
         $style_type = $notice['cta_style'] ?? 'solid';
-        $target_attr = !empty($notice['cta_new_tab']) ? ' target="_blank" rel="noopener"' : '';
         if ($style_type === 'link') {
             $cta = '<a class="sln-cta sln-cta-link" style="color:' . esc_attr($c['accent']) . ';" href="' . esc_url($notice['cta_url']) . '"' . $target_attr . '>' . esc_html($notice['cta_label']) . '</a>';
         } elseif ($style_type === 'outline') {
@@ -218,10 +219,12 @@ function sln_render_notice_box($notice, $class) {
         } else {
             $cta = '<a class="sln-cta sln-cta-solid" style="background:' . esc_attr($c['btn_bg']) . ';color:' . esc_attr($c['btn_text']) . ';" href="' . esc_url($notice['cta_url']) . '"' . $target_attr . '>' . esc_html($notice['cta_label']) . '</a>';
         }
+    } elseif (!empty($notice['cta_url'])) {
+        $body_html = '<a href="' . esc_url($notice['cta_url']) . '"' . $target_attr . ' style="color:inherit;text-decoration:none;display:block;">' . $body_html . '</a>';
     }
 
     return '<div class="' . esc_attr($class) . '" data-sln-id="' . $id . '" data-sln-persistent="' . ($is_persistent ? '1' : '0') . '" style="background:' . esc_attr($c['bg']) . ';color:' . esc_attr($c['text']) . ';">'
-        . wp_kses_post($notice['message']) . $countdown . $cta . $dismiss
+        . $body_html . $cta . $dismiss
         . '</div>';
 }
 
@@ -344,6 +347,12 @@ function sln_render_admin_page() {
     if (isset($_POST['sln_save_notice']) && check_admin_referer('sln_save_form')) {
         $id = sanitize_key($_POST['id'] ?: sanitize_title($_POST['title']));
         if (!$id) $id = 'notice-' . time();
+        $prev_active = 1;
+        if (!empty($_POST['id'])) {
+            foreach ($notices as $ex) {
+                if ($ex['id'] === $id) { $prev_active = !empty($ex['active']) ? 1 : 0; break; }
+            }
+        }
         $entry = array(
             'id'               => $id,
             'title'            => sanitize_text_field($_POST['title']),
@@ -354,13 +363,13 @@ function sln_render_admin_page() {
             'cta_new_tab'      => !empty($_POST['cta_new_tab']) ? 1 : 0,
             'placement'        => sanitize_key($_POST['placement']),
             'severity'         => sanitize_key($_POST['severity']),
-            'targets'          => sanitize_text_field($_POST['targets']),
+            'targets'          => '',
             'start_date'       => sanitize_text_field($_POST['start_date']),
             'end_date'         => sanitize_text_field($_POST['end_date']),
             'countdown_label'  => sanitize_text_field($_POST['countdown_label'] ?? ''),
             'countdown_target' => sanitize_text_field($_POST['countdown_target'] ?? ''),
-            'dismissible'      => !empty($_POST['dismissible']) ? 1 : 0,
-            'active'           => !empty($_POST['active']) ? 1 : 0,
+            'dismissible'      => 1,
+            'active'           => $prev_active,
             'featured'         => !empty($_POST['featured']) ? 1 : 0,
         );
         $updated = false;
@@ -411,8 +420,8 @@ function sln_render_admin_page() {
             <p><label><strong>Title (Internal) *</strong></label><br><input type="text" name="title" class="large-text" required value="<?php echo esc_attr($edit_item['title'] ?? ''); ?>"></p>
             <p><label><strong>Notice Message *</strong></label><br><textarea name="message" rows="3" class="large-text" required><?php echo esc_textarea($edit_item['message'] ?? ''); ?></textarea></p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-              <p><label><strong>Button Text</strong></label><br><input type="text" name="cta_label" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_label'] ?? ''); ?>" placeholder="View Calendar →"></p>
-              <p><label><strong>Button URL</strong></label><br><input type="url" name="cta_url" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_url'] ?? ''); ?>" placeholder="https://..."></p>
+              <p><label><strong>Button Text</strong> <small style="color:#64748b;">(blank = whole banner links)</small></label><br><input type="text" name="cta_label" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_label'] ?? ''); ?>" placeholder="View Calendar →"></p>
+              <p><label><strong>Link URL</strong></label><br><input type="url" name="cta_url" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_url'] ?? ''); ?>" placeholder="https://..."></p>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
               <p><label><strong>Location</strong></label><br>
@@ -449,12 +458,9 @@ function sln_render_admin_page() {
               <p><label><strong>Start Date</strong></label><br><input type="date" name="start_date" style="width:100%;" value="<?php echo esc_attr($edit_item['start_date'] ?? ''); ?>"></p>
               <p><label><strong>End Date</strong></label><br><input type="date" name="end_date" style="width:100%;" value="<?php echo esc_attr($edit_item['end_date'] ?? ''); ?>"></p>
             </div>
-            <p><label><strong>Target Pages (Optional)</strong></label><br><input type="text" name="targets" class="large-text" value="<?php echo esc_attr($edit_item['targets'] ?? ''); ?>" placeholder="Leave blank for all pages, or e.g. home, project-river"></p>
             <p>
-              <label><input type="checkbox" name="active" value="1" <?php checked(!empty($edit_item['active']) || !$edit_item); ?>> Active (ON)</label> &nbsp;
-              <label title="Priority / Persistent Notice — cannot be dismissed"><input type="checkbox" name="featured" value="1" <?php checked(!empty($edit_item['featured'])); ?>> <span style="color:#d97706;">&#9733;</span> Persistent</label> &nbsp;
-              <label><input type="checkbox" name="dismissible" value="1" <?php checked(!isset($edit_item['dismissible']) || !empty($edit_item['dismissible'])); ?>> Dismissible</label> &nbsp;
-              <label><input type="checkbox" name="cta_new_tab" value="1" <?php checked(!empty($edit_item['cta_new_tab'])); ?>> New Tab</label>
+              <label title="Priority / Persistent Notice — cannot be dismissed"><input type="checkbox" name="featured" value="1" <?php checked(!empty($edit_item['featured'])); ?>> <span style="color:#d97706;">&#9733;</span> Persistent (no &times; button)</label> &nbsp;&nbsp;
+              <label><input type="checkbox" name="cta_new_tab" value="1" <?php checked(!empty($edit_item['cta_new_tab'])); ?>> Open link in new tab</label>
             </p>
             <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
               <?php if ($edit_item) : ?>
@@ -475,12 +481,12 @@ function sln_render_admin_page() {
             <span>
               <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices&view=all')); ?>" style="text-decoration:none;<?php echo $view === 'all' ? 'font-weight:700;color:#0f172a;' : ''; ?>">All Notices</a> |
               <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices&view=starred')); ?>" style="text-decoration:none;<?php echo $view === 'starred' ? 'font-weight:700;color:#0f172a;' : ''; ?>">Starred Only (&#9733;)</a> |
-              <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices&view=muted')); ?>" style="text-decoration:none;<?php echo $view === 'muted' ? 'font-weight:700;color:#0f172a;' : ''; ?>">Muted</a>
+              <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices&view=muted')); ?>" style="text-decoration:none;<?php echo $view === 'muted' ? 'font-weight:700;color:#0f172a;' : ''; ?>">Hidden</a>
             </span>
             <select name="sln_bulk_action">
               <option value="">Bulk Actions</option>
-              <option value="on">Set ON</option>
-              <option value="off">Set OFF</option>
+              <option value="on">Show (Active)</option>
+              <option value="off">Hide</option>
               <option value="star">&#9733; Starred</option>
               <option value="unstar">&#9734; Un-star</option>
               <option value="delete">Delete</option>
@@ -497,7 +503,7 @@ function sln_render_admin_page() {
             <tr>
               <td class="manage-column column-cb check-column"><input type="checkbox" onclick="document.querySelectorAll('.sln-row-cb').forEach(c=>c.checked=this.checked);"></td>
               <th title="Priority / Persistent Notice (cannot be dismissed)" style="width:28px;text-align:center;cursor:help;">&#9734;</th>
-              <th title="Active / Muted" style="width:28px;text-align:center;cursor:help;"><span class="dashicons dashicons-visibility" style="font-size:16px;width:16px;height:16px;"></span></th>
+              <th title="Visible / Hidden" style="width:28px;text-align:center;cursor:help;"><span class="dashicons dashicons-visibility" style="font-size:16px;width:16px;height:16px;"></span></th>
               <th style="width:110px;">Location</th>
               <th>Notice Title</th>
               <th>Schedule</th>
@@ -524,7 +530,7 @@ function sln_render_admin_page() {
             <tr class="sln-row" style="<?php echo !$is_on ? 'opacity:0.5;' : ''; ?>">
               <th scope="row" class="check-column"><input type="checkbox" class="sln-row-cb" name="sln_ids[]" value="<?php echo esc_attr($n['id']); ?>"></th>
               <td style="text-align:center;"><a href="<?php echo esc_url($feature_url); ?>" style="text-decoration:none;font-size:18px;color:<?php echo $is_feat ? '#d97706' : '#94a3b8'; ?>;" title="★ Priority / Persistent Notice (cannot be dismissed)"><?php echo $is_feat ? '&#9733;' : '&#9734;'; ?></a></td>
-              <td style="text-align:center;"><a href="<?php echo esc_url($toggle_url); ?>" style="text-decoration:none;color:<?php echo $is_on ? '#15803d' : '#b91c1c'; ?>;" title="<?php echo $is_on ? 'Live (Click to mute)' : 'Muted (Click to turn ON)'; ?>"><span class="dashicons <?php echo $is_on ? 'dashicons-visibility' : 'dashicons-hidden'; ?>"></span></a></td>
+              <td style="text-align:center;"><a href="<?php echo esc_url($toggle_url); ?>" style="text-decoration:none;color:<?php echo $is_on ? '#15803d' : '#b91c1c'; ?>;" title="<?php echo $is_on ? 'Visible (Click to hide)' : 'Hidden (Click to show)'; ?>"><span class="dashicons <?php echo $is_on ? 'dashicons-visibility' : 'dashicons-hidden'; ?>"></span></a></td>
               <td><span style="display:inline-block;background:#f1f5f9;color:#1e293b;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;"><?php echo esc_html($n['placement']); ?></span></td>
               <td>
                 <strong><?php echo esc_html($n['title']); ?></strong><br>
