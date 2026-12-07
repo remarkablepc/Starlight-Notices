@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Description: Lightweight multi-zone urgent notices & announcement bars (Top Bar, Below Header, Bottom Bar, Corner Slide-Ins, and [starlight_notice] shortcode) with Divi header auto-offset, live countdown timer, CTA button styles, Theme Presets, Custom CSS, ON/OFF toggle, and 1-click ★ persistent star.
- * Version: 2.2.0
+ * Version: 2.3.0
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -101,7 +101,7 @@ function sln_severity_colors($severity) {
     }
 }
 
-add_action('wp_head', function () {
+function sln_output_css() {
     $s = sln_get_settings();
     ?>
     <style id="starlight-notices-css">
@@ -114,7 +114,7 @@ add_action('wp_head', function () {
       .sln-slidein-right { right: 20px; }
       .sln-slidein-left  { left: 20px; }
       .sln-slidein-right .sln-close, .sln-slidein-left .sln-close { top: 14px; transform: none; }
-      .sln-inline { padding: 16px 22px; border-radius: 8px; margin: 18px 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 1rem; font-weight: 600; position: relative; }
+      .sln-inline { padding: 16px 22px; border-radius: 8px; margin: 12px 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 1rem; font-weight: 600; position: relative; }
       .sln-close { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; opacity: 0.85; }
       .sln-countdown { display: inline-block; background: rgba(0, 0, 0, 0.28); padding: 3px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; margin: 0 8px; letter-spacing: 0.02em; }
       .sln-cta { display: inline-block; margin-left: 10px; font-weight: 700; text-decoration: none; vertical-align: middle; }
@@ -123,6 +123,17 @@ add_action('wp_head', function () {
       .sln-cta-outline { padding: 4px 13px; border-radius: 999px; font-size: 0.88rem; border: 2px solid currentColor; background: transparent !important; }
       <?php if (!empty($s['custom_css'])) echo wp_strip_all_tags($s['custom_css']); ?>
     </style>
+    <?php
+}
+add_action('admin_head', function () {
+    if (isset($_GET['page']) && $_GET['page'] === 'starlight-notices-settings') {
+        sln_output_css();
+    }
+});
+
+add_action('wp_head', function () {
+    sln_output_css();
+    ?>
     <script>
       function slnSyncHeaderOffset() {
         var adminBar = document.getElementById('wpadminbar');
@@ -269,15 +280,14 @@ function sln_render_settings_page() {
     <div class="wrap">
       <h1 class="wp-heading-inline">&#9733; Starlight &mdash; Notices Settings &amp; Live Preview</h1>
       <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices')); ?>" class="page-title-action">&larr; Back to Notice List</a>
-      <hr class="wp-header-end">
+      <p style="color:#64748b;margin:4px 0 16px;">Shortcodes: <code>[starlight_notice]</code> &bull; <code>[starlight_notice featured="true"]</code></p>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px;align-items:start;">
-        <form method="post" style="background:#fff;padding:18px;border:1px solid #ccd0d4;border-radius:6px;">
+      <details open style="background:#fff;padding:14px 20px;border:1px solid #ccd0d4;border-radius:6px;margin-bottom:14px;">
+        <summary style="font-size:1.05rem;font-weight:700;cursor:pointer;">1. Theme Preset &amp; Custom CSS</summary>
+        <form method="post" style="margin-top:14px;">
           <?php wp_nonce_field('sln_settings_form'); ?>
-          <h2 style="margin-top:0;">1. Theme Preset &amp; Custom CSS</h2>
-          <p><strong>Inline Shortcode:</strong> <code>[starlight_notice]</code> or <code>[starlight_notice featured="true"]</code></p>
           <p>
-            <label><strong>Theme Preset:</strong></label><br>
+            <label><strong>Theme Preset:</strong></label> &nbsp;
             <select name="theme">
               <option value="match" <?php selected($s['theme'], 'match'); ?>>Match Severity Colors (Default)</option>
               <option value="light" <?php selected($s['theme'], 'light'); ?>>Clean Light</option>
@@ -287,26 +297,25 @@ function sln_render_settings_page() {
           </p>
           <p>
             <label><strong>Custom CSS:</strong></label><br>
-            <textarea name="custom_css" rows="6" class="large-text code" placeholder=".sln-topbar { font-size: 1rem; }"><?php echo esc_textarea($s['custom_css']); ?></textarea>
+            <textarea name="custom_css" rows="4" class="large-text code" placeholder=".sln-topbar { font-size: 1rem; }"><?php echo esc_textarea($s['custom_css']); ?></textarea>
           </p>
           <p><button type="submit" name="sln_save_settings" class="button button-primary">Save Settings</button></p>
         </form>
+      </details>
 
-        <div style="background:#fff;padding:18px;border:1px solid #ccd0d4;border-radius:6px;">
-          <h2 style="margin-top:0;">2. Live Preview</h2>
-          <p style="color:#64748b;margin-top:0;">Preview of active notices rendered with your selected theme:</p>
-          <div style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#f8fafc;">
-            <?php
-            $preview_notices = array_values(array_filter(sln_get_notices(), function ($n) { return !empty($n['active']); }));
-            if (empty($preview_notices)) {
-                echo '<p>No active (ON) notices to preview.</p>';
-            } else {
-                foreach ($preview_notices as $pn) {
-                    echo sln_render_notice_box($pn, 'sln-inline');
-                }
-            }
-            ?>
-          </div>
+      <div style="background:#fff;padding:18px 20px;border:1px solid #ccd0d4;border-radius:6px;">
+        <h2 style="margin-top:0;">2. Live Preview</h2>
+        <div style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#ffffff;">
+          <?php
+          $preview_notices = array_values(array_filter(sln_get_notices(), function ($n) { return !empty($n['active']); }));
+          if (empty($preview_notices)) {
+              echo '<p>No active (ON) notices to preview.</p>';
+          } else {
+              foreach ($preview_notices as $pn) {
+                  echo sln_render_notice_box($pn, 'sln-inline');
+              }
+          }
+          ?>
         </div>
       </div>
     </div>
