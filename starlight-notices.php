@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Description: Lightweight multi-zone urgent notices & announcement bars (Top Bar, Below Header, Bottom Bar, Corner Slide-Ins, and [starlight_notice] shortcode) with Divi header auto-offset, live countdown timer, CTA button styles, Theme Presets, Custom CSS, ON/OFF toggle, and 1-click ★ persistent star.
- * Version: 2.1.0
+ * Version: 2.2.0
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -267,28 +267,48 @@ function sln_render_settings_page() {
     }
     ?>
     <div class="wrap">
-      <h1>&#9881; Starlight Notices &mdash; Settings</h1>
-      <form method="post" style="max-width:720px;background:#fff;padding:20px;border:1px solid #ccd0d4;border-radius:6px;margin-top:16px;">
-        <?php wp_nonce_field('sln_settings_form'); ?>
-        <table class="form-table">
-          <tr>
-            <th><label>Theme Preset</label></th>
-            <td>
-              <select name="theme">
-                <option value="match" <?php selected($s['theme'], 'match'); ?>>Match Severity Colors (Default)</option>
-                <option value="light" <?php selected($s['theme'], 'light'); ?>>Clean Light</option>
-                <option value="dark" <?php selected($s['theme'], 'dark'); ?>>Dark Slate</option>
-                <option value="high_contrast" <?php selected($s['theme'], 'high_contrast'); ?>>High Contrast (Black &amp; Gold)</option>
-              </select>
-            </td>
-          </tr>
-          <tr>
-            <th><label>Custom CSS</label></th>
-            <td><textarea name="custom_css" rows="6" class="large-text code" placeholder=".sln-topbar { font-size: 1rem; }"><?php echo esc_textarea($s['custom_css']); ?></textarea></td>
-          </tr>
-        </table>
-        <p><button type="submit" name="sln_save_settings" class="button button-primary">Save Settings</button></p>
-      </form>
+      <h1 class="wp-heading-inline">&#9733; Starlight &mdash; Notices Settings &amp; Live Preview</h1>
+      <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices')); ?>" class="page-title-action">&larr; Back to Notice List</a>
+      <hr class="wp-header-end">
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px;align-items:start;">
+        <form method="post" style="background:#fff;padding:18px;border:1px solid #ccd0d4;border-radius:6px;">
+          <?php wp_nonce_field('sln_settings_form'); ?>
+          <h2 style="margin-top:0;">1. Theme Preset &amp; Custom CSS</h2>
+          <p><strong>Inline Shortcode:</strong> <code>[starlight_notice]</code> or <code>[starlight_notice featured="true"]</code></p>
+          <p>
+            <label><strong>Theme Preset:</strong></label><br>
+            <select name="theme">
+              <option value="match" <?php selected($s['theme'], 'match'); ?>>Match Severity Colors (Default)</option>
+              <option value="light" <?php selected($s['theme'], 'light'); ?>>Clean Light</option>
+              <option value="dark" <?php selected($s['theme'], 'dark'); ?>>Dark Slate</option>
+              <option value="high_contrast" <?php selected($s['theme'], 'high_contrast'); ?>>High Contrast (Black &amp; Gold)</option>
+            </select>
+          </p>
+          <p>
+            <label><strong>Custom CSS:</strong></label><br>
+            <textarea name="custom_css" rows="6" class="large-text code" placeholder=".sln-topbar { font-size: 1rem; }"><?php echo esc_textarea($s['custom_css']); ?></textarea>
+          </p>
+          <p><button type="submit" name="sln_save_settings" class="button button-primary">Save Settings</button></p>
+        </form>
+
+        <div style="background:#fff;padding:18px;border:1px solid #ccd0d4;border-radius:6px;">
+          <h2 style="margin-top:0;">2. Live Preview</h2>
+          <p style="color:#64748b;margin-top:0;">Preview of active notices rendered with your selected theme:</p>
+          <div style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#f8fafc;">
+            <?php
+            $preview_notices = array_values(array_filter(sln_get_notices(), function ($n) { return !empty($n['active']); }));
+            if (empty($preview_notices)) {
+                echo '<p>No active (ON) notices to preview.</p>';
+            } else {
+                foreach ($preview_notices as $pn) {
+                    echo sln_render_notice_box($pn, 'sln-inline');
+                }
+            }
+            ?>
+          </div>
+        </div>
+      </div>
     </div>
     <?php
 }
@@ -373,9 +393,9 @@ function sln_render_admin_page() {
       <a href="<?php echo esc_url(admin_url('admin.php?page=starlight-notices-settings')); ?>" class="page-title-action">Settings</a>
       <hr class="wp-header-end">
 
-      <div id="sln-add-modal" style="display:<?php echo $edit_item ? 'flex' : 'none'; ?>;position:fixed;inset:0;background:rgba(15,23,42,0.5);z-index:100000;align-items:center;justify-content:center;padding:20px;">
-        <div style="background:#fff;border-radius:8px;max-width:680px;width:100%;padding:24px;box-shadow:0 20px 45px rgba(0,0,0,0.25);max-height:90vh;overflow-y:auto;">
-          <h2 style="margin-top:0;"><?php echo $edit_item ? 'Edit Notice' : 'Add Notice'; ?></h2>
+      <div id="sln-add-modal" style="display:<?php echo $edit_item ? 'flex' : 'none'; ?>;position:fixed;inset:0;background:rgba(15,23,42,0.45);z-index:100000;justify-content:flex-end;">
+        <div style="background:#fff;width:480px;max-width:95vw;height:100%;padding:28px 24px;box-shadow:-8px 0 30px rgba(0,0,0,0.2);overflow-y:auto;box-sizing:border-box;">
+          <h2 style="margin-top:12px;"><?php echo $edit_item ? 'Edit Notice' : 'Add Notice'; ?></h2>
           <form method="post">
             <?php wp_nonce_field('sln_save_form'); ?>
             <input type="hidden" name="id" value="<?php echo esc_attr($edit_item['id'] ?? ''); ?>">
