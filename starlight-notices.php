@@ -587,5 +587,3 @@ add_filter('pre_set_site_transient_update_plugins', function ($transient) {
     }
     return $transient;
 });
-    <?php
-}
