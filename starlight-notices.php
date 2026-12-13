@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Description: Lightweight multi-zone announcement & urgent notice bar plugin (Top Bar with Divi header auto-offset, Below Header, Bottom Bar, Slide-Ins, and [starlight_notice] shortcode) with live countdown, smart banner/button links, Device Visibility, Style presets, inline list editing, and ★ persistent notices.
- * Version: 2.8.0
+ * Version: 2.8.1
  * Author: RemarkablePC
  * License: GPL-2.0-or-later
  */
@@ -145,7 +145,18 @@ add_action('admin_head', function () {
     }
 });
 
+function sln_is_page_builder_request() {
+    $keys = array('et_fb', 'et_bfb', 'et_tb', 'et_pb_preview', 'elementor-preview', 'fl_builder', 'bricks');
+    foreach ($keys as $k) {
+        if (isset($_GET[$k])) return true;
+    }
+    if (function_exists('et_core_is_fb_enabled') && et_core_is_fb_enabled()) return true;
+    if (function_exists('et_fb_is_enabled') && et_fb_is_enabled()) return true;
+    return false;
+}
+
 add_action('wp_head', function () {
+    if (sln_is_page_builder_request()) return;
     sln_output_css();
     ?>
     <script>
@@ -250,18 +261,21 @@ function sln_render_notice_box($notice, $class) {
 }
 
 add_action('wp_body_open', function () {
+    if (sln_is_page_builder_request()) return;
     foreach (sln_get_notices() as $n) {
         if (($n['placement'] ?? '') === 'topbar' && sln_is_notice_visible($n)) echo sln_render_notice_box($n, 'sln-topbar');
     }
 });
 
 add_action('et_before_main_content', function () {
+    if (sln_is_page_builder_request()) return;
     foreach (sln_get_notices() as $n) {
         if (($n['placement'] ?? '') === 'below_header' && sln_is_notice_visible($n)) echo sln_render_notice_box($n, 'sln-below-header');
     }
 });
 
 add_action('wp_footer', function () {
+    if (sln_is_page_builder_request()) return;
     foreach (sln_get_notices() as $n) {
         $p = $n['placement'] ?? '';
         if (!sln_is_notice_visible($n)) continue;
