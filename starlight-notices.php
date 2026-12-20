@@ -11,6 +11,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+define('SLN_VERSION', '2.8.1');
+define('SLN_PLUGIN_FILE', __FILE__);
 define('SLN_OPTION_KEY', 'starlight_notices_items');
 define('SLN_SETTINGS_KEY', 'starlight_notices_settings');
 
@@ -667,30 +669,45 @@ function sln_render_admin_page() {
     <?php
 }
 
-// Lightweight GitHub Releases Updater (remarkablepc/Starlight-Notices)
-add_filter('pre_set_site_transient_update_plugins', function ($transient) {
-    if (empty($transient->checked)) return $transient;
-    $plugin_file = plugin_basename(__FILE__);
-    $cur_ver     = $transient->checked[$plugin_file] ?? '2.8.0';
-    $rel         = get_transient('sln_gh_release');
-    if ($rel === false) {
-        $resp = wp_remote_get('https://api.github.com/repos/remarkablepc/Starlight-Notices/releases/latest', array('timeout' => 8, 'headers' => array('Accept' => 'application/vnd.github.v3+json')));
-        if (!is_wp_error($resp) && wp_remote_retrieve_response_code($resp) === 200) {
-            $rel = json_decode(wp_remote_retrieve_body($resp), true);
-            set_transient('sln_gh_release', $rel, 6 * HOUR_IN_SECONDS);
-        }
-    }
-    if (is_array($rel) && !empty($rel['tag_name'])) {
-        $new_ver = ltrim($rel['tag_name'], 'v');
-        if (version_compare($new_ver, $cur_ver, '>')) {
-            $transient->response[$plugin_file] = (object) array(
-                'slug'        => 'starlight-notices',
-                'plugin'      => $plugin_file,
-                'new_version' => $new_ver,
-                'url'         => $rel['html_url'] ?? 'https://github.com/remarkablepc/Starlight-Notices',
-                'package'     => $rel['assets'][0]['browser_download_url'] ?? ($rel['zipball_url'] ?? ''),
+// GitHub Releases Updater (remarkablepc/Starlight-Notices)
+require_once plugin_dir_path(__FILE__) . 'includes/class-sln-updater.php';
+SLN_Updater::instance();
+
+function sln_add_plugin_row_meta($links, $file) {
+    $links    = is_array($links) ? $links : (array) $links;
+    $basename = plugin_basename(SLN_PLUGIN_FILE);
+    if ($basename === $file && class_exists('SLN_Updater')) {
+        $updater = SLN_Updater::instance();
+        $update  = $updater->is_update_available();
+        if ($update && is_array($update) && !empty($update['version'])) {
+            $details_url = add_query_arg(
+                array(
+                    'tab'       => 'plugin-information',
+                    'plugin'    => 'starlight-notices',
+                    'TB_iframe' => 'true',
+                    'width'     => '600',
+                    'height'    => '500',
+                ),
+                self_admin_url('plugin-install.php')
             );
+
+            $update_url = wp_nonce_url(
+                self_admin_url('update.php?action=upgrade-plugin&plugin=' . rawurlencode($basename)),
+                'upgrade-plugin_' . $basename
+            );
+
+            $update_html = '<span style="display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;font-weight:600;font-size:12px;border:1px solid #bae6fd;">' .
+                '<span class="dashicons dashicons-update" style="font-size:14px;width:14px;height:14px;line-height:14px;"></span> ' .
+                sprintf(esc_html__('v%s Available', 'starlight-notices'), esc_html($update['version'])) .
+                '</span> ' .
+                '<a href="' . esc_url($details_url) . '" class="thickbox open-plugin-details-modal" aria-label="' . esc_attr__('View release notes', 'starlight-notices') . '" style="font-weight:600;color:#0284c7;">' . esc_html__('View Notes', 'starlight-notices') . '</a> | ' .
+                '<a href="' . esc_url($update_url) . '" class="update-link" aria-label="' . esc_attr__('Update Starlight Notices now', 'starlight-notices') . '" style="font-weight:700;color:#059669;">' . esc_html__('Update Now', 'starlight-notices') . '</a>';
+
+            array_unshift($links, $update_html);
         }
+
+        $links[] = '<a href="' . esc_url($updater->get_check_url()) . '">' . esc_html__('Check for updates', 'starlight-notices') . '</a>';
     }
-    return $transient;
-});
+    return $links;
+}
+add_filter('plugin_row_meta', 'sln_add_plugin_row_meta', 10, 2);
