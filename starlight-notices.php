@@ -508,7 +508,7 @@ function sln_render_admin_page() {
             <p><label><strong>Title (Internal) *</strong></label><br><input type="text" name="title" class="large-text" required value="<?php echo esc_attr($edit_item['title'] ?? ''); ?>"></p>
             <p><label><strong>Notice Message *</strong></label><br><textarea name="message" rows="3" class="large-text" required><?php echo esc_textarea($edit_item['message'] ?? ''); ?></textarea></p>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
               <div>
                 <p style="margin-bottom:4px;"><label><strong>Link URL</strong></label><br><input type="url" name="cta_url" class="regular-text" style="width:100%;" value="<?php echo esc_attr($edit_item['cta_url'] ?? ''); ?>" placeholder="https://..."></p>
                 <label style="font-size:12px;color:#475569;"><input type="checkbox" name="cta_new_tab" value="1" <?php checked(!empty($edit_item['cta_new_tab'])); ?>> Open link in new tab</label>
@@ -518,7 +518,7 @@ function sln_render_admin_page() {
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px;">
               <p><label><strong>Location</strong></label><br>
                 <select name="placement" style="width:100%;">
                   <?php foreach ($locs as $k => $lbl) : ?><option value="<?php echo esc_attr($k); ?>" <?php selected($edit_item['placement'] ?? 'topbar', $k); ?>><?php echo esc_html($lbl); ?></option><?php endforeach; ?>
@@ -531,7 +531,7 @@ function sln_render_admin_page() {
               </p>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
               <p><label><strong>Button Style</strong></label><br>
                 <select name="cta_style" style="width:100%;">
                   <option value="solid" <?php selected($edit_item['cta_style'] ?? 'solid', 'solid'); ?>>Solid Pill</option>
@@ -549,11 +549,11 @@ function sln_render_admin_page() {
               </p>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
               <p><label><strong>Countdown Label</strong></label><br><input type="text" name="countdown_label" style="width:100%;" value="<?php echo esc_attr($edit_item['countdown_label'] ?? ''); ?>" placeholder="Starts in"></p>
               <p><label><strong>Countdown Target</strong></label><br><input type="datetime-local" name="countdown_target" style="width:100%;" value="<?php echo esc_attr($edit_item['countdown_target'] ?? ''); ?>"></p>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
               <p><label><strong>Start Date</strong></label><br><input type="date" name="start_date" style="width:100%;" value="<?php echo esc_attr($edit_item['start_date'] ?? ''); ?>"></p>
               <p><label><strong>End Date</strong></label><br><input type="date" name="end_date" style="width:100%;" value="<?php echo esc_attr($edit_item['end_date'] ?? ''); ?>"></p>
             </div>
