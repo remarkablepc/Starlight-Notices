@@ -1,10 +1,13 @@
 <?php
 /**
  * Plugin Name: Starlight Notices
- * Description: Lightweight multi-zone announcement & urgent notice bar plugin (Top Bar with Divi header auto-offset, Below Header, Bottom Bar, Slide-Ins, and [starlight_notice] shortcode) with live countdown, smart banner/button links, Device Visibility, Style presets, inline list editing, and ★ persistent notices.
- * Version: 2.8.1
- * Author: RemarkablePC
- * License: GPL-2.0-or-later
+ * Plugin URI:  https://github.com/remarkablepc/Starlight-Notices
+ * Description: Lightweight multi-zone announcement & notice bar plugin (Top Bar, Below Header, Bottom Bar, Slide-Ins & [starlight_notice]) with countdowns, device visibility, style presets, and ★ persistent notices.
+ * Version:     2.8.1
+ * Author:      RemarkablePC
+ * Author URI:  https://remarkablepc.com/
+ * License:     GPL-2.0-or-later
+ * Text Domain: starlight-notices
  */
 
 if (!defined('ABSPATH')) {
@@ -676,38 +679,30 @@ SLN_Updater::instance();
 function sln_add_plugin_row_meta($links, $file) {
     $links    = is_array($links) ? $links : (array) $links;
     $basename = plugin_basename(SLN_PLUGIN_FILE);
-    if ($basename === $file && class_exists('SLN_Updater')) {
-        $updater = SLN_Updater::instance();
-        $update  = $updater->is_update_available();
-        if ($update && is_array($update) && !empty($update['version'])) {
-            $details_url = add_query_arg(
-                array(
-                    'tab'       => 'plugin-information',
-                    'plugin'    => 'starlight-notices',
-                    'TB_iframe' => 'true',
-                    'width'     => '600',
-                    'height'    => '500',
-                ),
-                self_admin_url('plugin-install.php')
-            );
+    if ($basename === $file) {
+        $sponsor_link = '<a href="' . esc_url('https://github.com/sponsors/remarkablepc?utm_source=starlight-notices&utm_medium=plugin-row-meta&utm_campaign=sponsor') . '" target="_blank" rel="noopener noreferrer" style="color: #ea4aaa; font-weight: 600;"><span class="dashicons dashicons-heart" style="font-size: 14px; width: 14px; height: 14px; vertical-align: -2px; margin-right: 2px;"></span>' . esc_html__('Sponsor on GitHub', 'starlight-notices') . '</a>';
+        $paypal_link  = '<a href="' . esc_url('https://www.paypal.com/ncp/payment/EKH76RTYHH24S?utm_source=starlight-notices&utm_medium=plugin-row-meta&utm_campaign=donate') . '" target="_blank" rel="noopener noreferrer" style="color: #0070ba; font-weight: 600;"><span class="dashicons dashicons-money-alt" style="font-size: 14px; width: 14px; height: 14px; vertical-align: -2px; margin-right: 2px;"></span>' . esc_html__('Donate via PayPal / Venmo', 'starlight-notices') . '</a>';
 
-            $update_url = wp_nonce_url(
-                self_admin_url('update.php?action=upgrade-plugin&plugin=' . rawurlencode($basename)),
-                'upgrade-plugin_' . $basename
-            );
-
-            $update_html = '<span style="display:inline-flex;align-items:center;gap:4px;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;font-weight:600;font-size:12px;border:1px solid #bae6fd;">' .
-                '<span class="dashicons dashicons-update" style="font-size:14px;width:14px;height:14px;line-height:14px;"></span> ' .
-                sprintf(esc_html__('v%s Available', 'starlight-notices'), esc_html($update['version'])) .
-                '</span> ' .
-                '<a href="' . esc_url($details_url) . '" class="thickbox open-plugin-details-modal" aria-label="' . esc_attr__('View release notes', 'starlight-notices') . '" style="font-weight:600;color:#0284c7;">' . esc_html__('View Notes', 'starlight-notices') . '</a> | ' .
-                '<a href="' . esc_url($update_url) . '" class="update-link" aria-label="' . esc_attr__('Update Starlight Notices now', 'starlight-notices') . '" style="font-weight:700;color:#059669;">' . esc_html__('Update Now', 'starlight-notices') . '</a>';
-
-            array_unshift($links, $update_html);
+        $links[] = $sponsor_link;
+        $links[] = $paypal_link;
+        if (class_exists('SLN_Updater') && !SLN_Updater::instance()->is_update_available()) {
+            $links[] = '<a href="' . esc_url(SLN_Updater::instance()->get_check_url()) . '">' . esc_html__('Check for updates', 'starlight-notices') . '</a>';
         }
-
-        $links[] = '<a href="' . esc_url($updater->get_check_url()) . '">' . esc_html__('Check for updates', 'starlight-notices') . '</a>';
     }
     return $links;
 }
 add_filter('plugin_row_meta', 'sln_add_plugin_row_meta', 10, 2);
+
+/**
+ * Add a Settings quick-action link on the Plugins list screen.
+ *
+ * @param string[] $links Existing plugin action links.
+ * @return string[]
+ */
+function sln_add_plugin_action_links($links) {
+    $links         = is_array($links) ? $links : (array) $links;
+    $settings_link = '<a href="' . esc_url(admin_url('admin.php?page=starlight-notices-settings')) . '">' . esc_html__('Settings', 'starlight-notices') . '</a>';
+    array_unshift($links, $settings_link);
+    return $links;
+}
+add_filter('plugin_action_links_' . plugin_basename(SLN_PLUGIN_FILE), 'sln_add_plugin_action_links');
