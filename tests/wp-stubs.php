@@ -9,6 +9,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $GLOBALS['sln_test_options']         = array();
 $GLOBALS['sln_test_site_transients'] = array();
+$GLOBALS['sln_test_shortcodes']      = array();
+$GLOBALS['sln_test_today']           = '2026-12-20';
+
+if ( ! function_exists( 'current_time' ) ) {
+	function current_time( $type = 'mysql' ) {
+		return 'Y-m-d' === $type ? $GLOBALS['sln_test_today'] : $GLOBALS['sln_test_today'] . ' 12:00:00';
+	}
+}
+if ( ! function_exists( 'shortcode_atts' ) ) {
+	function shortcode_atts( $pairs, $atts, $shortcode = '' ) {
+		$atts = (array) $atts;
+		$out  = array();
+		foreach ( $pairs as $name => $default ) {
+			$out[ $name ] = array_key_exists( $name, $atts ) ? $atts[ $name ] : $default;
+		}
+		return $out;
+	}
+}
+if ( ! function_exists( 'wp_kses_post' ) ) {
+	function wp_kses_post( $data ) {
+		return (string) strip_tags( (string) $data, '<a><strong><em><b><i><span><br><p>' );
+	}
+}
 
 if ( ! function_exists( 'plugin_dir_path' ) ) {
 	function plugin_dir_path( $file ) {
@@ -38,7 +61,9 @@ if ( ! function_exists( 'add_filter' ) ) {
 	function add_filter( $hook, $cb, $p = 10, $args = 1 ) {}
 }
 if ( ! function_exists( 'add_shortcode' ) ) {
-	function add_shortcode( $tag, $cb ) {}
+	function add_shortcode( $tag, $cb ) {
+		$GLOBALS['sln_test_shortcodes'][ $tag ] = $cb;
+	}
 }
 if ( ! function_exists( 'get_option' ) ) {
 	function get_option( $name, $default = false ) {

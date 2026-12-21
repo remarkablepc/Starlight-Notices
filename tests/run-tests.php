@@ -61,6 +61,67 @@ delete_site_transient( SLN_Updater::TRANSIENT_KEY );
 $action_links = sln_add_plugin_action_links( array( '<a href="#">Deactivate</a>' ) );
 sln_assert( false !== strpos( $action_links[0] ?? '', 'admin.php?page=starlight-notices-settings' ) && false !== strpos( $action_links[0] ?? '', 'Settings' ), 'Action links prepend Settings link' );
 
+// 4. Visibility & scheduling date window logic.
+$GLOBALS['sln_test_today'] = '2026-12-20';
+sln_assert( false === sln_is_notice_visible( array( 'active' => 0 ) ), 'Inactive notice is hidden' );
+sln_assert( true === sln_is_notice_visible( array( 'active' => 1, 'start_date' => '2026-12-01', 'end_date' => '2026-12-31' ) ), 'Active notice inside date window is visible' );
+sln_assert( false === sln_is_notice_visible( array( 'active' => 1, 'start_date' => '2026-12-25' ) ), 'Future-scheduled notice is hidden before start_date' );
+sln_assert( false === sln_is_notice_visible( array( 'active' => 1, 'end_date' => '2026-12-19' ) ), 'Expired notice is hidden after end_date' );
+
+// 5. Severity color palettes & global theme inheritance.
+$GLOBALS['sln_test_options'][ SLN_SETTINGS_KEY ] = array( 'theme' => 'info', 'default_device' => 'all' );
+$global_c = sln_severity_colors( 'global' );
+$info_c   = sln_severity_colors( 'info' );
+sln_assert( $global_c['bg'] === $info_c['bg'] && '#15803d' === $global_c['bg'], 'global severity inherits configured theme palette' );
+sln_assert( '#000000' === sln_severity_colors( 'high_contrast' )['bg'], 'high_contrast palette uses black background' );
+sln_assert( '#b45309' === sln_severity_colors( 'warning' )['bg'], 'warning palette uses amber background' );
+sln_assert( '#991b1b' === sln_severity_colors( 'urgent' )['bg'], 'urgent palette uses red background' );
+
+// 6. Notice rendering (persistent star, dismiss button, countdown, CTA styles, device classes, XSS stripping).
+$std_html = sln_render_notice_box(
+	array(
+		'id'               => 'n1',
+		'message'          => 'Hello <script>alert(1)</script>World',
+		'severity'         => 'warning',
+		'featured'         => 0,
+		'device'           => 'desktop',
+		'countdown_target' => '2026-12-31T23:59',
+		'countdown_label'  => 'Ends in',
+		'cta_url'          => 'https://example.com/go',
+		'cta_label'        => 'Read <More>',
+		'cta_style'        => 'outline',
+		'cta_new_tab'      => 1,
+	),
+	'sln-topbar'
+);
+sln_assert( false !== strpos( $std_html, 'sln-close' ) && false !== strpos( $std_html, 'data-sln-persistent="0"' ), 'Standard notice includes dismiss button and persistent=0' );
+sln_assert( false !== strpos( $std_html, 'sln-dev-desktop' ), 'Desktop-only device class applied' );
+sln_assert( false !== strpos( $std_html, 'sln-countdown' ) && false !== strpos( $std_html, 'data-target="2026-12-31T23:59"' ), 'Countdown markup rendered with target' );
+sln_assert( false !== strpos( $std_html, 'sln-cta-outline' ) && false !== strpos( $std_html, 'Read &lt;More&gt;' ) && false !== strpos( $std_html, 'target="_blank"' ), 'CTA outline link escapes label and respects new tab' );
+sln_assert( false === strpos( $std_html, '<script>' ), 'Notice message strips script tags' );
+
+$star_html = sln_render_notice_box(
+	array( 'id' => 'n2', 'message' => 'Urgent Closure', 'featured' => 1, 'device' => 'mobile', 'cta_url' => 'https://example.com', 'cta_style' => 'solid' ),
+	'sln-bottombar'
+);
+sln_assert( false === strpos( $star_html, 'sln-close' ) && false !== strpos( $star_html, 'data-sln-persistent="1"' ), 'Featured/starred notice omits dismiss button and sets persistent=1' );
+sln_assert( false !== strpos( $star_html, 'sln-dev-mobile' ), 'Mobile-only device class applied' );
+
+// 7. [starlight_notice] shortcode filtering (placement, id, starred/featured, expired).
+$sc_cb = $GLOBALS['sln_test_shortcodes']['starlight_notice'] ?? null;
+sln_assert( is_callable( $sc_cb ), 'starlight_notice shortcode is registered' );
+$GLOBALS['sln_test_options'][ SLN_OPTION_KEY ] = array(
+	array( 'id' => 'sc_one', 'active' => 1, 'placement' => 'shortcode', 'message' => 'Inline Notice', 'featured' => 0 ),
+	array( 'id' => 'top_star', 'active' => 1, 'placement' => 'topbar', 'message' => 'Starred Topbar', 'featured' => 1 ),
+	array( 'id' => 'expired_star', 'active' => 1, 'placement' => 'shortcode', 'message' => 'Old Notice', 'featured' => 1, 'end_date' => '2026-01-01' ),
+);
+$sc_default = $sc_cb( array() );
+sln_assert( false !== strpos( $sc_default, 'Inline Notice' ) && false === strpos( $sc_default, 'Starred Topbar' ) && false === strpos( $sc_default, 'Old Notice' ), 'Default shortcode shows only visible shortcode-placement notices' );
+$sc_by_id = $sc_cb( array( 'id' => 'top_star' ) );
+sln_assert( false !== strpos( $sc_by_id, 'Starred Topbar' ) && false === strpos( $sc_by_id, 'Inline Notice' ), 'Shortcode id filter targets specific notice regardless of placement' );
+$sc_starred = $sc_cb( array( 'starred' => 'true' ) );
+sln_assert( false !== strpos( $sc_starred, 'Starred Topbar' ) && false === strpos( $sc_starred, 'Inline Notice' ) && false === strpos( $sc_starred, 'Old Notice' ), 'Shortcode starred=true shows only visible featured notices' );
+
 if ( $failed > 0 ) {
 	fwrite( STDERR, "Tests failed: {$failed} failed, {$passed} passed.\n" );
 	exit( 1 );
