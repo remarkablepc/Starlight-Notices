@@ -2,6 +2,7 @@
 /**
  * Plugin Name: Starlight Notices
  * Plugin URI:  https://github.com/remarkablepc/Starlight-Notices
+ * Update URI:  https://github.com/remarkablepc/Starlight-Notices
  * Description: Lightweight multi-zone announcement & notice bar plugin (Top Bar, Below Header, Bottom Bar, Slide-Ins & [starlight_notice]) with countdowns, device visibility, style presets, and ★ persistent notices.
  * Version:     2.8.1
  * Author:      RemarkablePC
