@@ -3,8 +3,8 @@
  * Plugin Name: Starlight Notices
  * Plugin URI:  https://github.com/remarkablepc/Starlight-Notices
  * Update URI:  https://github.com/remarkablepc/Starlight-Notices
- * Description: Lightweight multi-zone announcement & notice bar plugin (Top Bar, Below Header, Bottom Bar, Slide-Ins & [starlight_notice]) with countdowns, device visibility, style presets, and ★ persistent notices.
- * Version:     2.8.1
+ * Description: Lightweight multi-zone announcement & notice bar plugin (Top Bar, Below Header, Bottom Bar, Slide-Ins & [starlight_notice]) with countdowns, device visibility, style presets, and starred persistent notices.
+ * Version:     2.8.2
  * Author:      RemarkablePC
  * Author URI:  https://remarkablepc.com/
  * License:     GPL-2.0-or-later
@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SLN_VERSION', '2.8.1');
+define('SLN_VERSION', '2.8.2');
 define('SLN_PLUGIN_FILE', __FILE__);
 define('SLN_OPTION_KEY', 'starlight_notices_items');
 define('SLN_SETTINGS_KEY', 'starlight_notices_settings');
@@ -500,7 +500,7 @@ function sln_render_admin_page() {
             <input type="hidden" name="id" value="<?php echo esc_attr($edit_item['id'] ?? ''); ?>">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;margin-bottom:14px;">
               <h2 style="margin:0;"><?php echo $edit_item ? 'Edit Notice' : 'Add Notice'; ?></h2>
-              <label title="★ Persistent (no × close button)" style="cursor:pointer;display:flex;align-items:center;gap:5px;background:#fffbeb;border:1px solid #fde68a;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;">
+              <label title="Persistent (no close button)" style="cursor:pointer;display:flex;align-items:center;gap:5px;background:#fffbeb;border:1px solid #fde68a;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;">
                 <input type="checkbox" name="featured" value="1" <?php checked(!empty($edit_item['featured'])); ?>>
                 <span style="color:#d97706;font-size:15px;">&#9733;</span> Persistent
               </label>
@@ -642,7 +642,7 @@ function sln_render_admin_page() {
           ?>
             <tr class="sln-row" style="<?php echo !$is_on ? 'opacity:0.5;' : ''; ?>">
               <th scope="row" class="check-column"><input type="checkbox" class="sln-row-cb" name="sln_ids[]" value="<?php echo esc_attr($n['id']); ?>"></th>
-              <td style="text-align:center;"><a href="<?php echo esc_url($feature_url); ?>" style="text-decoration:none;font-size:18px;color:<?php echo $is_feat ? '#d97706' : '#94a3b8'; ?>;" title="★ Persistent (no × button)"><?php echo $is_feat ? '&#9733;' : '&#9734;'; ?></a></td>
+              <td style="text-align:center;"><a href="<?php echo esc_url($feature_url); ?>" style="text-decoration:none;font-size:18px;color:<?php echo $is_feat ? '#d97706' : '#94a3b8'; ?>;" title="Persistent (no close button)"><?php echo $is_feat ? '&#9733;' : '&#9734;'; ?></a></td>
               <td style="text-align:center;"><a href="<?php echo esc_url($toggle_url); ?>" style="text-decoration:none;color:<?php echo $is_on ? '#15803d' : '#b91c1c'; ?>;" title="<?php echo $is_on ? 'Visible (Click to hide)' : 'Hidden (Click to show)'; ?>"><span class="dashicons <?php echo $is_on ? 'dashicons-visibility' : 'dashicons-hidden'; ?>"></span></a></td>
               <td>
                 <select onchange="slnInlineSave('<?php echo esc_js($n['id']); ?>', 'placement', this.value)" style="max-width:125px;font-size:12px;">

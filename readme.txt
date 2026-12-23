@@ -3,12 +3,12 @@ Contributors: remarkablepc
 Tags: notices, announcement-bar, countdown, banner, lightweight
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 2.8.1
+Stable tag: 2.8.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Lightweight, zero-CPT multi-zone announcement & urgent notice bar plugin with Top Bar fixed-header auto-offset, live countdown timer, smart banner/button links, and ★ persistent notices.
+Lightweight, zero-CPT multi-zone announcement & urgent notice bar plugin with Top Bar fixed-header auto-offset, live countdown timer, smart banner/button links, and starred persistent notices.
 
 == Description ==
 
